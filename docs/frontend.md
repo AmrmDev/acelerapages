@@ -192,7 +192,9 @@ O `shared/api/client.ts` usa `/api` como baseURL. O navegador nunca faz chamada 
 | `book-of-the-week` = mais votado da semana corrente     | A página mostra "mais votado até agora" com o número de votos, e o estado vazio quando `suggestion` é `null`. |
 | Sugestões trazem `suggested_by` (id)                    | Link para `/users/:id`; sem nome/foto até a API devolver isso.            |
 | Post traz `user_name`, sem foto                          | Avatar com a inicial do nome; clique leva ao perfil (`user_id`).          |
-| `PATCH /me` com `currently_reading_book_id`              | Só com um `book_id` que já existe (ex.: o livro de um post do próprio usuário). |
+| `PATCH /me` com `currently_reading_book_id`              | "Fixar no perfil" nos próprios posts "lendo agora" — sempre um `book_id` que já existe. Não conta para o streak. |
+| Perfil "lendo agora" sem rota de livro                   | Título/autor achados no feed recente (`/feed?limit=100`) pelo `book_id` fixado; sem livro fixado, mostra o último post "lendo agora" da pessoa. |
+| Chama do streak no feed (discovery)                      | O post só traz `user_id`; a sequência vem de `GET /users/:id`, uma vez por autor, em cache. |
 | Livro com `pdf_url` vazio                                | Esconde o botão "ler PDF" (regra do discovery: nunca hospedar arquivo).   |
 
 ## Observações para o time decidir (não fazem parte desta proposta)
@@ -202,10 +204,10 @@ Coisas que apareceram ao mapear as telas do discovery contra a API. Ficam aqui s
 1. Busca/listagem de livros (`GET /books`) para um seletor de livro ao postar — hoje o mesmo livro pode ser cadastrado com grafias diferentes.
 2. Informar se o usuário já votou na semana e em qual sugestão.
 3. Nome e foto de quem sugeriu e do autor do post nas respostas.
-4. `Vote` não confere se a sugestão é da semana corrente.
-5. Streak e semana calculados em UTC — atividade entre 21h e 0h (Brasília) conta para o dia seguinte.
+4. ~~`Vote` não confere se a sugestão é da semana corrente.~~ Resolvido: a API responde 400 `suggestion is not from the current week`.
+5. ~~Streak e semana calculados em UTC.~~ Resolvido: dias e semanas em `America/Sao_Paulo` (o front segue o mesmo fuso).
 6. O discovery prevê janela de votação (ex.: sexta a domingo, livro anunciado na segunda); hoje o livro da semana é o mais votado da semana corrente, em tempo real.
-7. O README diz que atualizar a leitura (`PATCH /me`) alimenta o streak; o código só registra atividade em post e voto.
+7. ~~README x código sobre `PATCH /me` e o streak.~~ Resolvido: o README agora diz que só post e voto contam.
 
 ## Fora desta proposta
 
