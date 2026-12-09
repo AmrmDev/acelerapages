@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: acelerapages-postgres
+    environment:
+      POSTGRES_USER: acelerapages
+      POSTGRES_PASSWORD: acelerapages
+      POSTGRES_DB: acelerapages
+    ports:
+      - "5432:5432"
+    volumes:
+      - acelerapages-data:/var/lib/postgresql/data
+
+volumes:
+  acelerapages-data:
