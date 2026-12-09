@@ -19,8 +19,9 @@ func scanUser(row pgx.Row) (*domain.User, error) {
 	var u domain.User
 	var role string
 	err := row.Scan(
-		&u.ID, &u.Name, &u.Email, &u.PasswordHash, &u.Bio, &u.PhotoURL,
-		&u.CurrentlyReadingBookID, &role, &u.CreatedAt, &u.UpdatedAt,
+		&u.ID, &u.Name, &u.DiscordID, &u.DiscordUsername, &u.AvatarHash,
+		&u.Bio, &u.PhotoURL, &u.CurrentlyReadingBookID, &role,
+		&u.CreatedAt, &u.UpdatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -32,16 +33,17 @@ func scanUser(row pgx.Row) (*domain.User, error) {
 	return &u, nil
 }
 
-const userColumns = `id, name, email, password_hash, bio, photo_url,
-	currently_reading_book_id, role, created_at, updated_at`
+const userColumns = `id, name, discord_id, discord_username, avatar_hash,
+	bio, photo_url, currently_reading_book_id, role, created_at, updated_at`
 
 func (r *PostgresUsers) Create(ctx context.Context, u *domain.User) error {
 	u.ID = newUUID()
 	_, err := r.Pool.Exec(ctx, `
 		INSERT INTO users (`+userColumns+`)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		u.ID, u.Name, u.Email, u.PasswordHash, u.Bio, u.PhotoURL,
-		u.CurrentlyReadingBookID, string(u.Role), u.CreatedAt, u.UpdatedAt)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		u.ID, u.Name, u.DiscordID, u.DiscordUsername, u.AvatarHash,
+		u.Bio, u.PhotoURL, u.CurrentlyReadingBookID, string(u.Role),
+		u.CreatedAt, u.UpdatedAt)
 	return err
 }
 
@@ -70,7 +72,7 @@ func (r *PostgresUsers) FindByID(ctx context.Context, id string) (*domain.User, 
 		`SELECT `+userColumns+` FROM users WHERE id=$1`, id))
 }
 
-func (r *PostgresUsers) FindByEmail(ctx context.Context, email string) (*domain.User, error) {
+func (r *PostgresUsers) FindByDiscordID(ctx context.Context, discordID string) (*domain.User, error) {
 	return scanUser(r.Pool.QueryRow(ctx,
-		`SELECT `+userColumns+` FROM users WHERE email=$1`, email))
+		`SELECT `+userColumns+` FROM users WHERE discord_id=$1`, discordID))
 }

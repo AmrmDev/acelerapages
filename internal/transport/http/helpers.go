@@ -24,16 +24,10 @@ func writeError(w http.ResponseWriter, err error) {
 		status, msg = http.StatusBadRequest, "validation failed"
 	case errors.Is(err, domain.ErrUnauthorized):
 		status, msg = http.StatusUnauthorized, "unauthorized"
-	case errors.Is(err, domain.ErrInvalidCredentials):
-		status, msg = http.StatusUnauthorized, "invalid credentials"
-	case errors.Is(err, domain.ErrInvalidInvite):
-		status, msg = http.StatusBadRequest, "invalid invite code"
-	case errors.Is(err, domain.ErrInviteAlreadyUsed):
-		status, msg = http.StatusBadRequest, "invite code already used"
-	case errors.Is(err, domain.ErrInviteExpired):
-		status, msg = http.StatusBadRequest, "invite code expired"
-	case errors.Is(err, domain.ErrEmailTaken):
-		status, msg = http.StatusConflict, "email already registered"
+	case errors.Is(err, domain.ErrNotGuildMember):
+		status, msg = http.StatusForbidden, "not a member of the AceleraDev Discord server"
+	case errors.Is(err, domain.ErrDiscordAuth):
+		status, msg = http.StatusBadGateway, "discord authentication failed"
 	case errors.Is(err, domain.ErrAlreadyVoted):
 		status, msg = http.StatusConflict, "already voted this week"
 	case errors.Is(err, domain.ErrUserNotFound):

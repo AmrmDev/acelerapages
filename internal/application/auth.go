@@ -2,19 +2,33 @@ package application
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/AmrmDev/acelerapages/internal/domain"
 )
 
-// AuthService handles registration (invite-gated) and login.
+// AuthService handles Discord OAuth2 login. There is no email/password
+// login and no invite code: anyone who is a member of the AceleraDev
+// Discord guild can sign in, and nobody else can.
+//
+// Flow: LoginURL redirects the browser to Discord; Discord redirects back
+// to /auth/discord/callback with a code; HandleCallback exchanges the
+// code, checks guild membership, finds or creates the user by Discord id
+// and issues the app JWT.
 type AuthService struct {
-	Users   UserRepository
-	Invites InviteRepository
-	Hasher  PasswordHasher
-	Tokens  TokenIssuer
-	Now     func() time.Time // injectable clock; defaults to time.Now
+	Users       UserRepository
+	Discord     DiscordClient
+	GuildID     string
+	StateSecret []byte // HMAC key for the OAuth state parameter; use the JWT secret.
+	Tokens      TokenIssuer
+	Now         func() time.Time // injectable clock; defaults to time.Now
 }
 
 func (s *AuthService) now() time.Time {
@@ -24,45 +38,81 @@ func (s *AuthService) now() time.Time {
 	return time.Now().UTC()
 }
 
-// Register creates a user with a valid, unused invite code. The code is
-// consumed for that user; if consumption fails (e.g. a concurrent use won
-// the race), the created user is removed again.
-func (s *AuthService) Register(ctx context.Context, inviteCode, name, email, password string) (*domain.User, string, error) {
-	email = strings.ToLower(strings.TrimSpace(email))
-	if err := domain.ValidatePassword(password); err != nil {
-		return nil, "", err
-	}
-	invite, err := s.Invites.FindByCode(ctx, strings.TrimSpace(inviteCode))
+// LoginURL returns the Discord authorization URL with a signed state
+// parameter (CSRF protection, valid for 10 minutes).
+func (s *AuthService) LoginURL() (string, error) {
+	state, err := s.newState()
 	if err != nil {
-		return nil, "", domain.ErrInvalidInvite
+		return "", err
 	}
-	if err := invite.Usable(s.now()); err != nil {
-		return nil, "", err
+	return s.Discord.AuthorizeURL(state), nil
+}
+
+// HandleCallback completes the login: it validates the state, exchanges
+// the code for a Discord access token, loads the Discord profile and the
+// user's guilds, and refuses anyone who is not in the AceleraDev guild.
+// Members are found by Discord id or created on first login, with the
+// profile seeded from Discord.
+func (s *AuthService) HandleCallback(ctx context.Context, code, state string) (*domain.User, string, error) {
+	if strings.TrimSpace(code) == "" {
+		return nil, "", domain.ErrValidation
 	}
-	if existing, err := s.Users.FindByEmail(ctx, email); err == nil && existing != nil {
-		return nil, "", domain.ErrEmailTaken
+	if err := s.validateState(state); err != nil {
+		return nil, "", domain.ErrUnauthorized
 	}
-	user := &domain.User{
-		Name:      strings.TrimSpace(name),
-		Email:     email,
-		Role:      domain.RoleMember,
-		CreatedAt: s.now(),
-		UpdatedAt: s.now(),
-	}
-	if err := user.Validate(); err != nil {
-		return nil, "", err
-	}
-	hash, err := s.Hasher.Hash(password)
+	accessToken, err := s.Discord.ExchangeCode(ctx, code)
 	if err != nil {
-		return nil, "", err
+		return nil, "", domain.ErrDiscordAuth
 	}
-	user.PasswordHash = hash
-	if err := s.Users.Create(ctx, user); err != nil {
-		return nil, "", err
+	discordUser, err := s.Discord.GetUser(ctx, accessToken)
+	if err != nil {
+		return nil, "", domain.ErrDiscordAuth
 	}
-	if err := s.Invites.Consume(ctx, invite.Code, user.ID); err != nil {
-		_ = s.Users.Delete(ctx, user.ID)
-		return nil, "", err
+	guilds, err := s.Discord.GetGuilds(ctx, accessToken)
+	if err != nil {
+		return nil, "", domain.ErrDiscordAuth
+	}
+	if !isGuildMember(guilds, s.GuildID) {
+		return nil, "", domain.ErrNotGuildMember
+	}
+	user, err := s.Users.FindByDiscordID(ctx, discordUser.ID)
+	if err != nil {
+		if !errors.Is(err, domain.ErrUserNotFound) {
+			return nil, "", err
+		}
+		user = &domain.User{
+			Name:            discordUser.DisplayName(),
+			DiscordID:       discordUser.ID,
+			DiscordUsername: discordUser.Username,
+			AvatarHash:      discordUser.Avatar,
+			PhotoURL:        discordUser.AvatarURL(),
+			Role:            domain.RoleMember,
+			CreatedAt:       s.now(),
+			UpdatedAt:       s.now(),
+		}
+		if err := user.Validate(); err != nil {
+			return nil, "", err
+		}
+		if err := s.Users.Create(ctx, user); err != nil {
+			return nil, "", err
+		}
+	} else {
+		// Sync the Discord profile on every login. The photo is only
+		// overwritten when the user never set a custom one, so a
+		// PATCH /me photo override is kept.
+		user.Name = discordUser.DisplayName()
+		user.DiscordUsername = discordUser.Username
+		user.AvatarHash = discordUser.Avatar
+		if user.PhotoURL == "" {
+			user.PhotoURL = discordUser.AvatarURL()
+		}
+		user.UpdatedAt = s.now()
+		if err := user.Validate(); err != nil {
+			return nil, "", err
+		}
+		if err := s.Users.Update(ctx, user); err != nil {
+			return nil, "", err
+		}
 	}
 	token, err := s.Tokens.Issue(user.ID)
 	if err != nil {
@@ -71,18 +121,54 @@ func (s *AuthService) Register(ctx context.Context, inviteCode, name, email, pas
 	return user, token, nil
 }
 
-// Login verifies credentials and issues a token.
-func (s *AuthService) Login(ctx context.Context, email, password string) (*domain.User, string, error) {
-	user, err := s.Users.FindByEmail(ctx, strings.ToLower(strings.TrimSpace(email)))
+// isGuildMember reports whether guildID is in the user's guild list.
+func isGuildMember(guilds []string, guildID string) bool {
+	for _, g := range guilds {
+		if g == guildID {
+			return true
+		}
+	}
+	return false
+}
+
+// --- OAuth state (CSRF protection) ---
+//
+// The state is "base64(timestamp | random 16 bytes) . base64(HMAC)", so
+// the server can verify it without storing anything. It expires after
+// 10 minutes.
+
+const stateTTL = 10 * time.Minute
+
+func (s *AuthService) newState() (string, error) {
+	nonce := make([]byte, 16)
+	if _, err := rand.Read(nonce); err != nil {
+		return "", err
+	}
+	payload := strconv.FormatInt(s.now().Unix(), 10) + "." + base64.RawURLEncoding.EncodeToString(nonce)
+	mac := hmac.New(sha256.New, s.StateSecret)
+	mac.Write([]byte(payload))
+	sig := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	return payload + "." + sig, nil
+}
+
+func (s *AuthService) validateState(state string) error {
+	parts := strings.Split(state, ".")
+	if len(parts) != 3 {
+		return domain.ErrUnauthorized
+	}
+	payload := parts[0] + "." + parts[1]
+	mac := hmac.New(sha256.New, s.StateSecret)
+	mac.Write([]byte(payload))
+	want := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	if !hmac.Equal([]byte(parts[2]), []byte(want)) {
+		return domain.ErrUnauthorized
+	}
+	issuedAt, err := strconv.ParseInt(parts[0], 10, 64)
 	if err != nil {
-		return nil, "", domain.ErrInvalidCredentials
+		return domain.ErrUnauthorized
 	}
-	if err := s.Hasher.Compare(user.PasswordHash, password); err != nil {
-		return nil, "", domain.ErrInvalidCredentials
+	if s.now().Unix()-issuedAt > int64(stateTTL/time.Second) {
+		return domain.ErrUnauthorized
 	}
-	token, err := s.Tokens.Issue(user.ID)
-	if err != nil {
-		return nil, "", err
-	}
-	return user, token, nil
+	return nil
 }

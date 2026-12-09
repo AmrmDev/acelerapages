@@ -13,12 +13,16 @@ const (
 	RoleAdmin  Role = "admin"
 )
 
-// User is a member of the AceleraDev book club.
+// User is a member of the AceleraDev book club. Identity comes from
+// Discord: there is no email/password login. DiscordID is the stable
+// Discord user id (snowflake); Name is seeded from the Discord display
+// name and PhotoURL from the Discord avatar, both overridable via PATCH /me.
 type User struct {
 	ID                     string
 	Name                   string
-	Email                  string
-	PasswordHash           string
+	DiscordID              string
+	DiscordUsername        string
+	AvatarHash             string
 	Bio                    string
 	PhotoURL               string
 	CurrentlyReadingBookID *string
@@ -27,21 +31,12 @@ type User struct {
 	UpdatedAt              time.Time
 }
 
-// Validate checks the user profile fields. Password rules live in the
-// application layer because the domain only ever sees the hash.
+// Validate checks the user profile fields.
 func (u *User) Validate() error {
 	if strings.TrimSpace(u.Name) == "" {
 		return ErrValidation
 	}
-	if !strings.Contains(u.Email, "@") || strings.TrimSpace(u.Email) == "" {
-		return ErrValidation
-	}
-	return nil
-}
-
-// ValidatePassword enforces the registration password rule.
-func ValidatePassword(password string) error {
-	if len(password) < 8 {
+	if strings.TrimSpace(u.DiscordID) == "" {
 		return ErrValidation
 	}
 	return nil

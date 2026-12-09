@@ -16,26 +16,20 @@ CREATE TABLE IF NOT EXISTS books (
     UNIQUE (title, author)
 );
 
+-- Identity comes from Discord: there is no email/password login and no
+-- invite code. discord_id is the stable Discord user id (snowflake).
 CREATE TABLE IF NOT EXISTS users (
     id UUID PRIMARY KEY,
     name TEXT NOT NULL,
-    email TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,
+    discord_id TEXT NOT NULL UNIQUE,
+    discord_username TEXT NOT NULL DEFAULT '',
+    avatar_hash TEXT NOT NULL DEFAULT '',
     bio TEXT NOT NULL DEFAULT '',
     photo_url TEXT NOT NULL DEFAULT '',
     currently_reading_book_id UUID REFERENCES books(id) ON DELETE SET NULL,
     role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'admin')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS invite_codes (
-    code TEXT PRIMARY KEY,
-    created_by UUID REFERENCES users(id) ON DELETE SET NULL,
-    used_by UUID REFERENCES users(id) ON DELETE SET NULL,
-    used_at TIMESTAMPTZ,
-    expires_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE TABLE IF NOT EXISTS suggestions (

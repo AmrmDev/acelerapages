@@ -1,9 +1,8 @@
-// Command migrate applies the SQL files in migrations/ in order and,
-// when ADMIN_INVITE_CODE is set, seeds one admin invite code.
+// Command migrate applies the SQL files in migrations/ in order.
 //
 // Usage:
 //
-//	DATABASE_URL=... ADMIN_INVITE_CODE=ACELERA-XXXX go run ./cmd/migrate
+//	DATABASE_URL=... go run ./cmd/migrate
 package main
 
 import (
@@ -13,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -51,19 +49,5 @@ func main() {
 			log.Fatalf("apply %s: %v", f, err)
 		}
 		fmt.Printf("applied %s\n", filepath.Base(f))
-	}
-
-	if code := cfg.AdminInviteCode; code != "" {
-		_, err := pool.Exec(ctx, `
-			INSERT INTO invite_codes (code, created_at)
-			VALUES ($1, $2) ON CONFLICT (code) DO NOTHING`,
-			code, time.Now().UTC())
-		if err != nil {
-			log.Fatalf("seed invite code: %v", err)
-		}
-		fmt.Println("admin invite code seeded (or already present)")
-	} else {
-		fmt.Println("no ADMIN_INVITE_CODE set; no invite code seeded")
-		fmt.Println("create one manually: INSERT INTO invite_codes (code, created_at) VALUES ('YOUR-CODE', now());")
 	}
 }

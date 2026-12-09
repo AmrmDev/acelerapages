@@ -40,7 +40,7 @@ O Clube do Livro existe como ideia e conversa, mas não tem um lugar próprio. S
 
 ## Regras de negócio
 
-- **Acesso restrito**: só entra quem é do AceleraDev. Proposta: cadastro por convite — o admin (PC) gera códigos de convite ou aprova cadastros manualmente. Decisão pendente: convite ou aprovação.
+- **Acesso restrito**: só entra quem é do AceleraDev. Login com Discord (OAuth2): o usuário autoriza com a conta do Discord e o backend verifica se ele é membro do servidor do AceleraDev (guild ID). Quem não é membro recebe 403. Códigos de convite foram descartados em 09/12/2026 — o Discord já é a plataforma da comunidade.
 - **Um voto por pessoa por semana.** Voto não pode ser mudado depois de confirmado (v1).
 - **Streak**: um dia conta quando o usuário faz pelo menos uma atividade de leitura naquele dia — postar uma resenha, atualizar "lendo agora" ou votar. Um dia sem atividade quebra o streak. Sem "congelamento" de streak no v1.
 - **Livro da semana**: sugestões abertas sempre; votação abre num dia fixo da semana e fecha antes da semana começar (ex.: votação de sexta a domingo, livro da semana anunciado na segunda). Decisão pendente: dias exatos.
@@ -54,11 +54,11 @@ O Clube do Livro existe como ideia e conversa, mas não tem um lugar próprio. S
 3. **Livro da semana** — capa, sinopse, PDF para ler, sugestões e votação da próxima semana.
 4. **Sugerir livro** — título, autor, motivo.
 5. **Perfil** — foto, bio, lendo agora, streak, livros lidos, resenhas do usuário.
-6. **Login / cadastro** — com código de convite.
+6. **Login** — botão "Entrar com Discord".
 
 ## Fluxos principais
 
-- **Entrar**: recebe convite → cria conta → completa perfil → vê o feed.
+- **Entrar**: clica "Entrar com Discord" → autoriza no Discord → backend verifica se é membro do servidor do AceleraDev → cria o perfil a partir do Discord (nome e foto) → vê o feed. Quem não é membro recebe erro.
 - **Postar o que está lendo**: abre "postar" → tipo "lendo agora" → escolhe o livro → página/capítulo + comentário → publica → streak do dia conta.
 - **Resenhar**: abre "postar" → tipo "resenha" → livro + nota + texto → publica → livro vai para "livros lidos".
 - **Votar**: abre livro da semana → vê sugeridos → vota em um → voto conta para o streak do dia.
@@ -66,7 +66,7 @@ O Clube do Livro existe como ideia e conversa, mas não tem um lugar próprio. S
 
 ## Modelo de dados (rascunho)
 
-- **User**: id, nome, foto, bio, convite usado, criado em.
+- **User**: id, nome, discord_id, discord_username, avatar, foto, bio, criado em.
 - **Book**: id, título, autor, capa, sinopse, fonte do PDF (ou link externo).
 - **Suggestion**: id, book, sugerido por, semana, motivo.
 - **Vote**: id, user, suggestion, semana. Único por (user, semana).
@@ -79,13 +79,13 @@ O Clube do Livro existe como ideia e conversa, mas não tem um lugar próprio. S
 - **Frontend**: React + Vite (ou Next.js, se quiser SSR e rotas prontas). Web responsiva, sem app no v1.
 - **Backend**: Go, o stack do Pedro — API REST, mesmo padrão do SEPA.
 - **Banco**: Postgres (relações: votos, posts, perfis).
-- **Auth**: sessão com JWT, convite como campo no cadastro.
+- **Auth**: login com Discord (OAuth2, scopes `identify` + `guilds`), verificação de membro do servidor do AceleraDev, sessão com JWT após o login. Sem senha e sem convite.
 - **Arquivos**: PDFs de domínio público servidos de storage (ex.: S3) ou linkados; capas por URL.
 - **Deploy**: frontend na Vercel, backend em Fly.io/Render, Postgres gerenciado.
 
 ## Riscos e perguntas abertas
 
-1. **Quem aprova a entrada?** Convite gerado pelo PC, aprovação manual, ou os dois? Quem é o admin além do PC?
+1. **Quem aprova a entrada?** Resolvido em 09/12/2026: quem é membro do servidor do AceleraDev no Discord entra; quem não é, não entra. Precisa do aplicativo Discord criado e do guild ID do servidor.
 2. **Dias da votação?** Quando abre e fecha a votação do livro da semana?
 3. **O que conta para o streak?** Proposta acima: qualquer atividade de leitura no dia. Confirmar.
 4. **PDF**: começar só com domínio público é o caminho seguro. Confirmar.
@@ -94,6 +94,6 @@ O Clube do Livro existe como ideia e conversa, mas não tem um lugar próprio. S
 
 ## Roadmap
 
-- **MVP**: cadastro por convite, perfil, feed, postar (resenha + lendo agora), sugerir, votar, livro da semana com PDF, streak.
+- **MVP**: login com Discord, perfil, feed, postar (resenha + lendo agora), sugerir, votar, livro da semana com PDF, streak.
 - **v2**: curtir e comentar nos posts, seguir usuários, notificações (novo livro da semana, alguém resenhou), ranking de streak (opcional), busca de livros.
 - **v3**: clubes dentro do clube (por tema), metas de leitura, app mobile.

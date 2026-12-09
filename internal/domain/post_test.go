@@ -35,19 +35,13 @@ func TestPostValidate(t *testing.T) {
 }
 
 func TestUserValidate(t *testing.T) {
-	if err := (&User{Name: "Pedro", Email: "pedro@example.com"}).Validate(); err != nil {
+	if err := (&User{Name: "Pedro", DiscordID: "123456789"}).Validate(); err != nil {
 		t.Fatalf("expected valid user, got %v", err)
 	}
-	if err := (&User{Name: "", Email: "pedro@example.com"}).Validate(); err == nil {
+	if err := (&User{Name: "", DiscordID: "123456789"}).Validate(); err == nil {
 		t.Fatal("empty name should fail")
 	}
-	if err := (&User{Name: "Pedro", Email: "not-an-email"}).Validate(); err == nil {
-		t.Fatal("bad email should fail")
-	}
-	if err := ValidatePassword("short"); err == nil {
-		t.Fatal("short password should fail")
-	}
-	if err := ValidatePassword("longenough"); err != nil {
-		t.Fatalf("expected valid password, got %v", err)
+	if err := (&User{Name: "Pedro", DiscordID: ""}).Validate(); err == nil {
+		t.Fatal("empty discord id should fail")
 	}
 }

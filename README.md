@@ -8,7 +8,7 @@ O lugar onde quem é do AceleraDev lê junto: cada pessoa tem um perfil, posta o
 
 ## MVP
 
-- **Perfil** — foto, bio, lendo agora, streak, livros lidos e resenhas. Acesso restrito a quem é do AceleraDev (convite).
+- **Perfil** — foto, bio, lendo agora, streak, livros lidos e resenhas. Acesso restrito a quem é do AceleraDev: login com Discord e verificação de participação no servidor do AceleraDev.
 - **Feed** — posts cronológicos: resenha (texto + nota) e "lendo agora" (livro + página/capítulo).
 - **Sugerir livro** — qualquer membro sugere um livro para a semana.
 - **Votar no livro da semana** — um voto por pessoa por semana.
@@ -24,13 +24,13 @@ O desenho completo do produto está em [docs/discovery.md](docs/discovery.md).
 - Frontend: React + Vite (ou Next.js) — web responsiva.
 - Backend: Go — API REST.
 - Banco: Postgres.
-- Auth: sessão com JWT, cadastro por convite.
+- Auth: login com Discord OAuth2 (membro do servidor AceleraDev) + sessão com JWT.
 
 ## Estrutura
 
 ```
 cmd/api/            # entrypoint da API
-cmd/migrate/        # aplica as migrations e semeia o convite admin
+cmd/migrate/        # aplica as migrations
 internal/domain/    # regras puras (usuário, livro, voto, post, streak)
 internal/application/ # casos de uso
 internal/infrastructure/ # Postgres, auth, storage
@@ -48,17 +48,40 @@ docker compose up -d   # Postgres local
 # Configuração (nunca commite segredos)
 export DATABASE_URL="postgres://acelerapages:acelerapages@localhost:5432/acelerapages?sslmode=disable"
 export JWT_SECRET="troque-por-um-segredo-forte"
-export ADMIN_INVITE_CODE="ACELERA-XXXX"   # semeia um convite na migration
+export DISCORD_CLIENT_ID="..."
+export DISCORD_CLIENT_SECRET="..."
+export DISCORD_REDIRECT_URI="http://localhost:8080/auth/discord/callback"
+export DISCORD_GUILD_ID="..."   # id do servidor do AceleraDev no Discord
 
-go run ./cmd/migrate  # aplica o schema e semeia o convite
+go run ./cmd/migrate  # aplica o schema
 go run ./cmd/api       # API com /health na porta 8080
 ```
 
-Sem `ADMIN_INVITE_CODE`, nenhum convite é criado — crie um manualmente:
+## Login com Discord
 
-```sql
-INSERT INTO invite_codes (code, created_at) VALUES ('ACELERA-XXXX', now());
-```
+Não há cadastro por email/senha nem código de convite. O login é OAuth2
+com o Discord, e só entra quem é membro do servidor do AceleraDev:
+
+1. Crie uma aplicação em https://discord.com/developers/applications
+   (New Application → OAuth2).
+2. Em OAuth2 → Redirects, adicione a URL de callback — em produção, a
+   URL pública da API, ex.: `https://api.acelerapages.com/auth/discord/callback`.
+   Ela precisa ser idêntica a `DISCORD_REDIRECT_URI`.
+3. Copie o **Client ID** e o **Client Secret** para `DISCORD_CLIENT_ID` e
+   `DISCORD_CLIENT_SECRET`.
+4. Pegue o **id do servidor** (Guild ID): no Discord, ative o Modo
+   Desenvolvedor (Configurações → Avançado), clique com o botão direito
+   no servidor do AceleraDev e copie o ID — é o `DISCORD_GUILD_ID`.
+5. Ative os escopos `identify` e `guilds` — o fluxo pede os dois; nenhum
+   escopo privilegiado (bot, membros) é necessário, a aplicação não
+   precisa ser um bot nem entrar no servidor.
+
+Fluxo: `GET /auth/discord/login` redireciona para o Discord → o usuário
+autoriza → o Discord redireciona para `/auth/discord/callback?code=...`
+→ a API troca o código por um token, confere se o usuário está no
+servidor do AceleraDev (quem não é membro recebe 403) e cria ou encontra
+o usuário pelo id do Discord, com nome e foto vindos do perfil. A sessão
+continua sendo um JWT de 24h, enviado como `Authorization: Bearer`.
 
 ## API
 
@@ -67,8 +90,8 @@ Autenticação: `Authorization: Bearer <token>` em todas as rotas, exceto as mar
 | Método | Rota | Descrição |
 | ------ | ---- | --------- |
 | GET | `/health` | público — status da API |
-| POST | `/auth/register` | público — `{invite_code, name, email, password}` → usuário + token |
-| POST | `/auth/login` | público — `{email, password}` → token |
+| GET | `/auth/discord/login` | público — redireciona (302) para o Discord |
+| GET | `/auth/discord/callback?code=&state=` | público — completa o login → usuário + token |
 | GET | `/book-of-the-week` | público — livro mais votado da semana (vazio sem votos) |
 | GET | `/me` | perfil + streak + livros lidos + resenhas |
 | PATCH | `/me` | `{bio, photo_url, currently_reading_book_id}` |
@@ -80,10 +103,10 @@ Autenticação: `Authorization: Bearer <token>` em todas as rotas, exceto as mar
 | POST | `/votes` | `{suggestion_id}` — um voto por usuário por semana |
 | GET | `/streak/me` | `{current, longest}` |
 
-Regras aplicadas no backend: cadastro exige convite válido e não usado (o código é consumido no cadastro); um voto por usuário por semana (regra em código + constraint única no banco); postar, atualizar a leitura e votar registram atividade de leitura e alimentam o streak; o PDF do livro da semana é só uma URL para cópia em domínio público ou autorizada — o backend nunca faz upload de PDF.
+Regras aplicadas no backend: login só para membros do servidor do AceleraDev no Discord (quem não é membro recebe 403); um voto por usuário por semana (regra em código + constraint única no banco); postar, atualizar a leitura e votar registram atividade de leitura e alimentam o streak; o PDF do livro da semana é só uma URL para cópia em domínio público ou autorizada — o backend nunca faz upload de PDF.
 
 ## Roadmap
 
-- MVP: convite, perfil, feed, postar, sugerir, votar, livro da semana, streak.
+- MVP: login com Discord, perfil, feed, postar, sugerir, votar, livro da semana, streak.
 - v2: curtir e comentar, seguir, notificações, busca de livros.
 - v3: clubes por tema, metas de leitura, app mobile.

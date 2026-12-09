@@ -18,6 +18,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("config: %v", err)
 	}
+	discordCfg, err := infrastructure.LoadDiscordConfig()
+	if err != nil {
+		log.Fatalf("config: %v", err)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -32,7 +36,6 @@ func main() {
 	}
 
 	users := &infrastructure.PostgresUsers{Pool: pool}
-	invites := &infrastructure.PostgresInvites{Pool: pool}
 	books := &infrastructure.PostgresBooks{Pool: pool}
 	suggestions := &infrastructure.PostgresSuggestions{Pool: pool}
 	votes := &infrastructure.PostgresVotes{Pool: pool}
@@ -40,10 +43,16 @@ func main() {
 	activities := &infrastructure.PostgresActivities{Pool: pool}
 
 	tokens := infrastructure.NewJWTIssuer(cfg.JWTSecret)
-	hasher := infrastructure.BcryptHasher{}
+	discord := infrastructure.NewDiscordAPI(discordCfg.ClientID, discordCfg.ClientSecret, discordCfg.RedirectURI)
 
 	handler := &httptransport.Handler{
-		Auth:     &application.AuthService{Users: users, Invites: invites, Hasher: hasher, Tokens: tokens},
+		Auth: &application.AuthService{
+			Users:       users,
+			Discord:     discord,
+			GuildID:     discordCfg.GuildID,
+			StateSecret: []byte(cfg.JWTSecret),
+			Tokens:      tokens,
+		},
 		Profiles: &application.ProfileService{Users: users, Posts: posts, Activities: activities},
 		Posts:    &application.PostService{Posts: posts, Books: books, Activities: activities},
 		Books:    &application.BookService{Books: books, Suggestions: suggestions, Votes: votes, Activities: activities},

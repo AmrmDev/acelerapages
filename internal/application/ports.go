@@ -15,16 +15,7 @@ type UserRepository interface {
 	Update(ctx context.Context, u *domain.User) error
 	Delete(ctx context.Context, id string) error
 	FindByID(ctx context.Context, id string) (*domain.User, error)
-	FindByEmail(ctx context.Context, email string) (*domain.User, error)
-}
-
-type InviteRepository interface {
-	FindByCode(ctx context.Context, code string) (*domain.InviteCode, error)
-	// Consume marks the code as used by userID. It must fail with
-	// domain.ErrInviteAlreadyUsed if the code was already consumed, even
-	// under concurrent use (conditional update).
-	Consume(ctx context.Context, code, userID string) error
-	Create(ctx context.Context, code *domain.InviteCode) error
+	FindByDiscordID(ctx context.Context, discordID string) (*domain.User, error)
 }
 
 type BookRepository interface {
@@ -58,10 +49,16 @@ type ActivityRepository interface {
 	ActiveDates(ctx context.Context, userID string) ([]time.Time, error)
 }
 
-// PasswordHasher abstracts bcrypt so the use cases stay testable.
-type PasswordHasher interface {
-	Hash(password string) (string, error)
-	Compare(hash, password string) error
+// DiscordClient abstracts the Discord OAuth2 API so the login flow stays
+// testable with a fake. AuthorizeURL builds the URL the browser is
+// redirected to; ExchangeCode swaps the authorization code for an access
+// token; GetUser returns the Discord profile; GetGuilds returns the ids
+// of the guilds the user belongs to.
+type DiscordClient interface {
+	AuthorizeURL(state string) string
+	ExchangeCode(ctx context.Context, code string) (string, error)
+	GetUser(ctx context.Context, accessToken string) (*domain.DiscordUser, error)
+	GetGuilds(ctx context.Context, accessToken string) ([]string, error)
 }
 
 // TokenIssuer abstracts JWT handling.

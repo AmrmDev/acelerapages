@@ -17,8 +17,8 @@ func NewServer(h *Handler, tokens application.TokenIssuer) http.Handler {
 		_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok", "service": "acelerapages"})
 	})
 
-	mux.HandleFunc("POST /auth/register", h.Register)
-	mux.HandleFunc("POST /auth/login", h.Login)
+	mux.HandleFunc("GET /auth/discord/login", h.DiscordLogin)
+	mux.HandleFunc("GET /auth/discord/callback", h.DiscordCallback)
 	mux.HandleFunc("GET /book-of-the-week", h.BookOfTheWeek)
 
 	// Authenticated routes.

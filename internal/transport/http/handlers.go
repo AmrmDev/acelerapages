@@ -16,44 +16,22 @@ type Handler struct {
 	Streaks  *application.StreakService
 }
 
-// --- Auth ---
+// --- Auth (Discord OAuth2) ---
 
-type registerRequest struct {
-	InviteCode string `json:"invite_code"`
-	Name       string `json:"name"`
-	Email      string `json:"email"`
-	Password   string `json:"password"`
-}
-
-func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
-	var req registerRequest
-	if err := decodeJSON(r, &req); err != nil {
-		writeError(w, domain.ErrValidation)
-		return
-	}
-	user, token, err := h.Auth.Register(r.Context(), req.InviteCode, req.Name, req.Email, req.Password)
+// DiscordLogin redirects the browser to Discord's authorization page.
+func (h *Handler) DiscordLogin(w http.ResponseWriter, r *http.Request) {
+	url, err := h.Auth.LoginURL()
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{
-		"user":  publicUser(user),
-		"token": token,
-	})
+	http.Redirect(w, r, url, http.StatusFound)
 }
 
-type loginRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
-
-func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
-	var req loginRequest
-	if err := decodeJSON(r, &req); err != nil {
-		writeError(w, domain.ErrValidation)
-		return
-	}
-	user, token, err := h.Auth.Login(r.Context(), req.Email, req.Password)
+// DiscordCallback completes the Discord login: Discord redirects here
+// with ?code=...&state=... after the user authorizes the app.
+func (h *Handler) DiscordCallback(w http.ResponseWriter, r *http.Request) {
+	user, token, err := h.Auth.HandleCallback(r.Context(), r.URL.Query().Get("code"), r.URL.Query().Get("state"))
 	if err != nil {
 		writeError(w, err)
 		return
@@ -70,7 +48,8 @@ func publicUser(u *domain.User) map[string]any {
 	return map[string]any{
 		"id":                        u.ID,
 		"name":                      u.Name,
-		"email":                     u.Email,
+		"discord_id":                u.DiscordID,
+		"discord_username":          u.DiscordUsername,
 		"bio":                       u.Bio,
 		"photo_url":                 u.PhotoURL,
 		"currently_reading_book_id": u.CurrentlyReadingBookID,
