@@ -30,6 +30,8 @@ func writeError(w http.ResponseWriter, err error) {
 		status, msg = http.StatusBadGateway, "discord authentication failed"
 	case errors.Is(err, domain.ErrAlreadyVoted):
 		status, msg = http.StatusConflict, "already voted this week"
+	case errors.Is(err, domain.ErrSuggestionNotCurrentWeek):
+		status, msg = http.StatusBadRequest, "suggestion is not from the current week"
 	case errors.Is(err, domain.ErrUserNotFound):
 		status, msg = http.StatusNotFound, "user not found"
 	case errors.Is(err, domain.ErrBookNotFound):

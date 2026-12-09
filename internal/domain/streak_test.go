@@ -69,3 +69,55 @@ func TestWeekOf(t *testing.T) {
 		t.Fatalf("WeekOf = %s, want 2026-W53", got)
 	}
 }
+
+func TestLocalDay(t *testing.T) {
+	// Activity at 22:00 in Brasília belongs to the same local day.
+	at := time.Date(2026, 12, 9, 22, 0, 0, 0, SaoPaulo)
+	if got := LocalDay(at); !got.Equal(time.Date(2026, 12, 9, 0, 0, 0, 0, SaoPaulo)) {
+		t.Fatalf("LocalDay(22:00 -03) = %s, want 2026-12-09 00:00 -03:00", got)
+	}
+	// 00:30 UTC on Dec 10 is still 21:30 on Dec 9 in Brasília, so it
+	// must not roll over to the next local day.
+	at = time.Date(2026, 12, 10, 0, 30, 0, 0, time.UTC)
+	if got := LocalDay(at); !got.Equal(time.Date(2026, 12, 9, 0, 0, 0, 0, SaoPaulo)) {
+		t.Fatalf("LocalDay(00:30 UTC Dec 10) = %s, want 2026-12-09 00:00 -03:00", got)
+	}
+	// 01:00 in Brasília on Dec 10 is the next local day.
+	at = time.Date(2026, 12, 10, 1, 0, 0, 0, SaoPaulo)
+	if got := LocalDay(at); !got.Equal(time.Date(2026, 12, 10, 0, 0, 0, 0, SaoPaulo)) {
+		t.Fatalf("LocalDay(01:00 -03 Dec 10) = %s, want 2026-12-10 00:00 -03:00", got)
+	}
+}
+
+func TestWeekOfBrasiliaNight(t *testing.T) {
+	// 2026-12-13 is a Sunday (ISO week 50). 00:30 UTC on Monday Dec 14
+	// is still Sunday night in Brasília, so it is week 50, not 51.
+	at := time.Date(2026, 12, 14, 0, 30, 0, 0, time.UTC)
+	if got := WeekOf(at); got != Week("2026-W50") {
+		t.Fatalf("WeekOf(00:30 UTC Dec 14) = %s, want 2026-W50", got)
+	}
+	// Monday morning in Brasília is week 51.
+	at = time.Date(2026, 12, 14, 10, 0, 0, 0, SaoPaulo)
+	if got := WeekOf(at); got != Week("2026-W51") {
+		t.Fatalf("WeekOf(10:00 -03 Dec 14) = %s, want 2026-W51", got)
+	}
+}
+
+func TestCurrentStreakBrasiliaNight(t *testing.T) {
+	// Active on Dec 8 and Dec 9 (Brasília days). At 22:00 on Dec 9 in
+	// Brasília the streak is 2, even though it is already Dec 10 UTC.
+	days := []time.Time{
+		time.Date(2026, 12, 8, 20, 0, 0, 0, SaoPaulo),
+		time.Date(2026, 12, 9, 22, 0, 0, 0, SaoPaulo),
+	}
+	today := time.Date(2026, 12, 9, 22, 0, 0, 0, SaoPaulo)
+	if got := CurrentStreak(days, today); got != 2 {
+		t.Fatalf("CurrentStreak = %d, want 2", got)
+	}
+	// The next evening (Dec 10, 22:00 Brasília) with no new activity,
+	// the streak still counts back from yesterday (Dec 9).
+	today = time.Date(2026, 12, 10, 22, 0, 0, 0, SaoPaulo)
+	if got := CurrentStreak(days, today); got != 2 {
+		t.Fatalf("CurrentStreak next evening = %d, want 2", got)
+	}
+}

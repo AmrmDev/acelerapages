@@ -72,6 +72,13 @@ func (s *BookService) Vote(ctx context.Context, userID, suggestionID string) (*d
 		return nil, domain.ErrSuggestionNotFound
 	}
 	week := domain.CurrentWeek()
+	// A past-week suggestion can never win the book of the week, so
+	// voting on it would burn the user's single weekly vote for
+	// nothing. Reject before the HasVoted check so the vote is not
+	// consumed.
+	if suggestion.Week != week {
+		return nil, domain.ErrSuggestionNotCurrentWeek
+	}
 	if voted, err := s.Votes.HasVoted(ctx, userID, week); err != nil {
 		return nil, err
 	} else if voted {

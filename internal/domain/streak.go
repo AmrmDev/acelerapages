@@ -12,8 +12,7 @@ type Streak struct {
 }
 
 func truncateDay(t time.Time) time.Time {
-	y, m, d := t.UTC().Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	return LocalDay(t)
 }
 
 // uniqueSortedDays returns the distinct active calendar days, sorted.

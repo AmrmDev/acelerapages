@@ -103,7 +103,7 @@ Autenticação: `Authorization: Bearer <token>` em todas as rotas, exceto as mar
 | POST | `/votes` | `{suggestion_id}` — um voto por usuário por semana |
 | GET | `/streak/me` | `{current, longest}` |
 
-Regras aplicadas no backend: login só para membros do servidor do AceleraDev no Discord (quem não é membro recebe 403); um voto por usuário por semana (regra em código + constraint única no banco); postar, atualizar a leitura e votar registram atividade de leitura e alimentam o streak; o PDF do livro da semana é só uma URL para cópia em domínio público ou autorizada — o backend nunca faz upload de PDF.
+Regras aplicadas no backend: login só para membros do servidor do AceleraDev no Discord (quem não é membro recebe 403); um voto por usuário por semana (regra em código + constraint única no banco); postar (resenha ou atualização de leitura) e votar registram atividade de leitura e alimentam o streak; atualizar o livro que está lendo em `PATCH /me` não registra atividade; o PDF do livro da semana é só uma URL para cópia em domínio público ou autorizada — o backend nunca faz upload de PDF.
 
 ## Roadmap
 

@@ -88,3 +88,27 @@ func TestVoteOnePerWeek(t *testing.T) {
 		t.Fatalf("unknown suggestion should fail with ErrSuggestionNotFound, got %v", err)
 	}
 }
+
+func TestVoteRejectsPastWeekSuggestion(t *testing.T) {
+	ctx := context.Background()
+	lastWeek := domain.WeekOf(time.Now().AddDate(0, 0, -7))
+	svc := &BookService{
+		Suggestions: &fakeSuggestions{byID: map[string]*domain.Suggestion{
+			"old": {ID: "old", BookID: "b1", Week: lastWeek},
+			"s1":  {ID: "s1", BookID: "b1", Week: domain.CurrentWeek()},
+		}},
+		Votes:      &fakeVotes{},
+		Activities: fakeActivities{},
+		Now:        func() time.Time { return time.Now().UTC() },
+	}
+
+	// Voting on a past-week suggestion fails and must not consume the
+	// week's vote.
+	if _, err := svc.Vote(ctx, "u1", "old"); !errors.Is(err, domain.ErrSuggestionNotCurrentWeek) {
+		t.Fatalf("vote on past-week suggestion should fail with ErrSuggestionNotCurrentWeek, got %v", err)
+	}
+	// The same user can still vote on a current-week suggestion.
+	if _, err := svc.Vote(ctx, "u1", "s1"); err != nil {
+		t.Fatalf("vote on current-week suggestion should succeed after rejected past-week vote, got %v", err)
+	}
+}
