@@ -1,0 +1,88 @@
+import { motion } from 'motion/react';
+import { Link } from 'react-router';
+import { timeAgo } from '@/shared/lib/time';
+import { rise } from '@/shared/motion/presets';
+import { Avatar, IconBookmark, IconCheck } from '@/shared/ui';
+import { BookCover } from '@/modules/books';
+import { AuthorStreak } from '@/modules/profile';
+import type { Post } from '../model/types';
+import { RatingStars } from './RatingStars';
+
+const verb = { review: 'resenhou', reading: 'está lendo' };
+
+/** Own "lendo agora" posts can be pinned as the profile's currently-reading book (PATCH /me). */
+export interface PinAction {
+  pinned: boolean;
+  pending: boolean;
+  onPin: () => void;
+}
+
+/**
+ * One feed entry. Clean layout: who + what on one line, the text, and the
+ * book as a quiet footer. The API sends the author's name but no photo,
+ * so `photo` is only known for the signed-in user.
+ */
+export function PostCard({ post, photo, pin }: { post: Post; photo?: string; pin?: PinAction }) {
+  const progress =
+    post.type === 'reading' && [post.page && `p. ${post.page}`, post.chapter && `cap. ${post.chapter}`].filter(Boolean).join(' · ');
+
+  return (
+    <motion.article variants={rise} layout="position" className="group flex gap-3.5 rounded-3xl bg-surface p-5 shadow-card">
+      <Link to={`/users/${post.user_id}`} className="shrink-0">
+        <motion.span whileHover={{ scale: 1.08 }} className="block">
+          <Avatar name={post.user_name || '?'} src={photo} size={40} />
+        </motion.span>
+      </Link>
+
+      <div className="min-w-0 flex-1">
+        <header className="flex items-baseline justify-between gap-3">
+          <p className="truncate text-[15px]">
+            <Link to={`/users/${post.user_id}`} className="font-semibold hover:underline">
+              {post.user_name}
+            </Link>{' '}
+            <span className="text-muted">{verb[post.type]}</span> <AuthorStreak userId={post.user_id} />
+          </p>
+          <time dateTime={post.created_at} className="shrink-0 text-[12px] text-muted">
+            {timeAgo(post.created_at)}
+          </time>
+        </header>
+
+        <p className="mt-1.5 whitespace-pre-line text-[15px] leading-relaxed">{post.text}</p>
+
+        <div className="mt-3 flex items-center gap-3">
+          <motion.span whileHover={{ rotate: -6, y: -2 }} className="block">
+            <BookCover title={post.book_title} author={post.book_author} size="xs" />
+          </motion.span>
+          <div className="min-w-0">
+            <p className="truncate font-serif text-[15px] font-semibold italic leading-tight">{post.book_title}</p>
+            <p className="flex items-center gap-2 truncate text-[12px] text-muted">
+              {post.book_author}
+              {post.type === 'review' && <RatingStars value={post.rating} size={12} />}
+              {progress && <span className="rounded-full bg-accent-soft px-2 py-px font-medium text-accent-text">{progress}</span>}
+            </p>
+          </div>
+          {pin && (
+            <motion.button
+              type="button"
+              onClick={() => !(pin.pinned || pin.pending) && pin.onPin()}
+              aria-disabled={pin.pinned || pin.pending || undefined}
+              title={pin.pinned ? 'Já está no seu perfil' : undefined}
+              initial="rest"
+              animate="rest"
+              whileHover={pin.pinned ? { x: [0, -2, 2, -1, 0] } : { y: -1, scale: 1.04 }}
+              whileTap={pin.pinned ? { x: [0, -4, 4, -2, 0] } : { scale: 0.94 }}
+              className={
+                pin.pinned
+                  ? 'ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-accent-soft px-2.5 text-[12px] font-medium text-accent-text'
+                  : 'ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium text-muted opacity-0 transition hover:bg-surface-2 hover:text-fg focus-visible:opacity-100 group-hover:opacity-100 max-sm:opacity-100'
+              }
+            >
+              {pin.pinned ? <IconCheck size={12} /> : <IconBookmark size={13} />}
+              {pin.pinned ? 'No seu perfil' : pin.pending ? 'Fixando…' : 'Fixar no perfil'}
+            </motion.button>
+          )}
+        </div>
+      </div>
+    </motion.article>
+  );
+}
