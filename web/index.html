@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#141416" />
+    <link rel="icon" href="/pages-icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/pages-icon-transparent.png" type="image/png" sizes="any" />
+    <link rel="apple-touch-icon" href="/pages-icon-preview-141414.png" />
+    <title>Pages — o clube do livro do AceleraDev</title>
+    <script>
+      // Apply the saved theme before paint to avoid a flash.
+      try {
+        if (localStorage.getItem('pages.theme') === 'light') document.documentElement.classList.remove('dark');
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

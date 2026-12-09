@@ -1,0 +1,103 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/fraunces';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Semantic tokens. Light is warm paper; dark is near-black ink.
+   Components only use these names — never raw colors. */
+:root {
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --surface-2: #eceef2;
+  --fg: #0e1014;
+  --muted: #5f6672; /* 5.3:1 on --bg */
+  --line: #e3e6eb;
+  --accent: #1667d9; /* fills: white text 5.3:1 */
+  --accent-text: #1459c2; /* accent as text */
+  --accent-fg: #ffffff;
+  --accent-soft: #e3edfc;
+  /* depth instead of borders */
+  --elev-1: 0 1px 2px rgb(16 24 40 / 0.05), 0 8px 24px -12px rgb(16 24 40 / 0.16);
+  --elev-2: 0 2px 6px rgb(16 24 40 / 0.06), 0 22px 44px -18px rgb(16 24 40 / 0.28);
+}
+
+.dark {
+  --bg: #141416;
+  --surface: #1b1b1f;
+  --surface-2: #242429;
+  --fg: #f5f5f7;
+  --muted: #8b8b93;
+  --line: #2b2b31;
+  --accent: #1d6ae5; /* fills: white text 4.95:1 */
+  --accent-text: #5c9dff; /* accent as text on dark: 6.8:1 */
+  --accent-fg: #ffffff;
+  --accent-soft: #0f2340;
+  --elev-1: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 2px 6px rgb(0 0 0 / 0.3), 0 14px 32px -14px rgb(0 0 0 / 0.7);
+  --elev-2: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 4px 10px rgb(0 0 0 / 0.35), 0 28px 56px -20px rgb(0 0 0 / 0.8);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --shadow-card: var(--elev-1);
+  --shadow-pop: var(--elev-2);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Fraunces Variable', ui-serif, Georgia, serif;
+}
+
+/* Gradient "pills" used for stats (streak, books, reviews). */
+@theme {
+  /* Porsche Shark Blue + the yellow of the brake calipers */
+  --color-caliper: #f6c400;
+  --color-flame-from: #ff7a18;
+  --color-flame-to: #ff3d77;
+  --color-violet-from: #7b5cff;
+  --color-violet-to: #e64ac9;
+  --color-mint-from: #14c8a8;
+  --color-mint-to: #7ad94b;
+  --color-ocean-from: #1667d9;
+  --color-ocean-to: #3fa2ff;
+}
+
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-bg text-fg font-sans antialiased;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+
+/* Keyboard focus is always visible (WCAG 2.4.7). */
+:where(a, button, [role='button'], [role='radio'], [role='tab'], summary):focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+
+/* Hand cursor only for things you can click (Tailwind v4 resets buttons to the arrow). */
+:where(button, [role='button'], [role='radio'], [role='tab'], a[href], summary, select, label[for], input[type='checkbox'], input[type='radio']):not(:disabled, [aria-disabled='true']) {
+  cursor: pointer;
+}
+:where(button, [role='button']):is(:disabled, [aria-disabled='true']) {
+  cursor: not-allowed;
+}
