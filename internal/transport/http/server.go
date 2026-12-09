@@ -1,0 +1,36 @@
+package http
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"github.com/AmrmDev/acelerapages/internal/application"
+)
+
+// NewServer wires all routes. Public routes: health, auth, book of the
+// week. Everything else requires a Bearer token.
+func NewServer(h *Handler, tokens application.TokenIssuer) http.Handler {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok", "service": "acelerapages"})
+	})
+
+	mux.HandleFunc("POST /auth/register", h.Register)
+	mux.HandleFunc("POST /auth/login", h.Login)
+	mux.HandleFunc("GET /book-of-the-week", h.BookOfTheWeek)
+
+	// Authenticated routes.
+	mux.Handle("GET /me", requireAuth(tokens, h.GetMe))
+	mux.Handle("PATCH /me", requireAuth(tokens, h.UpdateMe))
+	mux.Handle("GET /users/{id}", requireAuth(tokens, h.GetUser))
+	mux.Handle("POST /posts", requireAuth(tokens, h.CreatePost))
+	mux.Handle("GET /feed", requireAuth(tokens, h.ListFeed))
+	mux.Handle("POST /suggestions", requireAuth(tokens, h.SuggestBook))
+	mux.Handle("GET /suggestions", requireAuth(tokens, h.ListSuggestions))
+	mux.Handle("POST /votes", requireAuth(tokens, h.Vote))
+	mux.Handle("GET /streak/me", requireAuth(tokens, h.GetMyStreak))
+
+	return mux
+}

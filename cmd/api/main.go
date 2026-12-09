@@ -1,21 +1,74 @@
 package main
 
 import (
-	"encoding/json"
+	"context"
 	"log"
 	"net/http"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/AmrmDev/acelerapages/internal/application"
+	"github.com/AmrmDev/acelerapages/internal/infrastructure"
+	httptransport "github.com/AmrmDev/acelerapages/internal/transport/http"
 )
 
 func main() {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{
-			"status":  "ok",
-			"service": "acelerapages",
-		})
-	})
+	cfg, err := infrastructure.LoadConfig()
+	if err != nil {
+		log.Fatalf("config: %v", err)
+	}
 
-	log.Println("acelerapages api listening on :8080")
-	log.Fatal(http.ListenAndServe(":8080", mux))
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	pool, err := infrastructure.NewPool(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("database: %v", err)
+	}
+	defer pool.Close()
+	if err := pool.Ping(ctx); err != nil {
+		log.Fatalf("database ping: %v", err)
+	}
+
+	users := &infrastructure.PostgresUsers{Pool: pool}
+	invites := &infrastructure.PostgresInvites{Pool: pool}
+	books := &infrastructure.PostgresBooks{Pool: pool}
+	suggestions := &infrastructure.PostgresSuggestions{Pool: pool}
+	votes := &infrastructure.PostgresVotes{Pool: pool}
+	posts := &infrastructure.PostgresPosts{Pool: pool}
+	activities := &infrastructure.PostgresActivities{Pool: pool}
+
+	tokens := infrastructure.NewJWTIssuer(cfg.JWTSecret)
+	hasher := infrastructure.BcryptHasher{}
+
+	handler := &httptransport.Handler{
+		Auth:     &application.AuthService{Users: users, Invites: invites, Hasher: hasher, Tokens: tokens},
+		Profiles: &application.ProfileService{Users: users, Posts: posts, Activities: activities},
+		Posts:    &application.PostService{Posts: posts, Books: books, Activities: activities},
+		Books:    &application.BookService{Books: books, Suggestions: suggestions, Votes: votes, Activities: activities},
+		Streaks:  &application.StreakService{Activities: activities},
+	}
+
+	server := &http.Server{
+		Addr:         ":" + cfg.Port,
+		Handler:      httptransport.NewServer(handler, tokens),
+		ReadTimeout:  10 * time.Second,
+		WriteTimeout: 10 * time.Second,
+	}
+
+	go func() {
+		log.Printf("acelerapages api listening on :%s", cfg.Port)
+		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("server: %v", err)
+		}
+	}()
+
+	<-ctx.Done()
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		log.Printf("shutdown: %v", err)
+	}
+	log.Println("server stopped")
 }

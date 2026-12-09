@@ -1,0 +1,333 @@
+package http
+
+import (
+	"net/http"
+
+	"github.com/AmrmDev/acelerapages/internal/application"
+	"github.com/AmrmDev/acelerapages/internal/domain"
+)
+
+// Handler wires the application services to HTTP.
+type Handler struct {
+	Auth     *application.AuthService
+	Profiles *application.ProfileService
+	Posts    *application.PostService
+	Books    *application.BookService
+	Streaks  *application.StreakService
+}
+
+// --- Auth ---
+
+type registerRequest struct {
+	InviteCode string `json:"invite_code"`
+	Name       string `json:"name"`
+	Email      string `json:"email"`
+	Password   string `json:"password"`
+}
+
+func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
+	var req registerRequest
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, domain.ErrValidation)
+		return
+	}
+	user, token, err := h.Auth.Register(r.Context(), req.InviteCode, req.Name, req.Email, req.Password)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"user":  publicUser(user),
+		"token": token,
+	})
+}
+
+type loginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
+	var req loginRequest
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, domain.ErrValidation)
+		return
+	}
+	user, token, err := h.Auth.Login(r.Context(), req.Email, req.Password)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"user":  publicUser(user),
+		"token": token,
+	})
+}
+
+// --- Profile ---
+
+func publicUser(u *domain.User) map[string]any {
+	return map[string]any{
+		"id":                        u.ID,
+		"name":                      u.Name,
+		"email":                     u.Email,
+		"bio":                       u.Bio,
+		"photo_url":                 u.PhotoURL,
+		"currently_reading_book_id": u.CurrentlyReadingBookID,
+		"role":                      string(u.Role),
+		"created_at":                u.CreatedAt,
+	}
+}
+
+func (h *Handler) GetMe(w http.ResponseWriter, r *http.Request) {
+	userID, _ := userIDFromContext(r.Context())
+	profile, err := h.Profiles.GetProfile(r.Context(), userID)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, profileResponse(profile))
+}
+
+func (h *Handler) UpdateMe(w http.ResponseWriter, r *http.Request) {
+	userID, _ := userIDFromContext(r.Context())
+	var req struct {
+		Bio                    *string `json:"bio"`
+		PhotoURL               *string `json:"photo_url"`
+		CurrentlyReadingBookID *string `json:"currently_reading_book_id"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, domain.ErrValidation)
+		return
+	}
+	user, err := h.Profiles.UpdateProfile(r.Context(), userID, application.UpdateProfileInput{
+		Bio:                    req.Bio,
+		PhotoURL:               req.PhotoURL,
+		CurrentlyReadingBookID: req.CurrentlyReadingBookID,
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, publicUser(user))
+}
+
+func (h *Handler) GetUser(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	profile, err := h.Profiles.GetProfile(r.Context(), id)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, profileResponse(profile))
+}
+
+func profileResponse(p *domain.Profile) map[string]any {
+	return map[string]any{
+		"user":           publicUser(p.User),
+		"current_streak": p.CurrentStreak,
+		"longest_streak": p.LongestStreak,
+		"books_read":     p.BooksRead,
+		"reviews":        postList(p.Reviews),
+	}
+}
+
+// --- Posts / feed ---
+
+type createPostRequest struct {
+	BookID  string          `json:"book_id"`
+	Title   string          `json:"title"`
+	Author  string          `json:"author"`
+	Type    domain.PostType `json:"type"`
+	Text    string          `json:"text"`
+	Rating  *int            `json:"rating"`
+	Page    *int            `json:"page"`
+	Chapter string          `json:"chapter"`
+}
+
+func (h *Handler) CreatePost(w http.ResponseWriter, r *http.Request) {
+	userID, _ := userIDFromContext(r.Context())
+	var req createPostRequest
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, domain.ErrValidation)
+		return
+	}
+	post, err := h.Posts.CreatePost(r.Context(), userID, application.CreatePostInput{
+		BookID: req.BookID, Title: req.Title, Author: req.Author,
+		Type: req.Type, Text: req.Text, Rating: req.Rating, Page: req.Page, Chapter: req.Chapter,
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, postResponse(post))
+}
+
+func (h *Handler) ListFeed(w http.ResponseWriter, r *http.Request) {
+	var postType domain.PostType
+	switch r.URL.Query().Get("type") {
+	case "review":
+		postType = domain.PostTypeReview
+	case "reading":
+		postType = domain.PostTypeReading
+	case "", "all":
+		postType = ""
+	default:
+		writeError(w, domain.ErrValidation)
+		return
+	}
+	limit, offset := pagination(r)
+	posts, err := h.Posts.ListFeed(r.Context(), postType, limit, offset)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"posts": postList(posts)})
+}
+
+func postResponse(p *domain.Post) map[string]any {
+	return map[string]any{
+		"id":          p.ID,
+		"user_id":     p.UserID,
+		"user_name":   p.UserName,
+		"book_id":     p.BookID,
+		"book_title":  p.BookTitle,
+		"book_author": p.BookAuthor,
+		"type":        string(p.Type),
+		"text":        p.Text,
+		"rating":      p.Rating,
+		"page":        p.Page,
+		"chapter":     p.Chapter,
+		"created_at":  p.CreatedAt,
+	}
+}
+
+func postList(posts []*domain.Post) []map[string]any {
+	out := make([]map[string]any, 0, len(posts))
+	for _, p := range posts {
+		out = append(out, postResponse(p))
+	}
+	return out
+}
+
+// --- Suggestions / votes / book of the week ---
+
+type suggestRequest struct {
+	Title  string `json:"title"`
+	Author string `json:"author"`
+	Reason string `json:"reason"`
+}
+
+func (h *Handler) SuggestBook(w http.ResponseWriter, r *http.Request) {
+	userID, _ := userIDFromContext(r.Context())
+	var req suggestRequest
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, domain.ErrValidation)
+		return
+	}
+	s, err := h.Books.SuggestBook(r.Context(), userID, req.Title, req.Author, req.Reason)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, suggestionResponse(s))
+}
+
+func (h *Handler) ListSuggestions(w http.ResponseWriter, r *http.Request) {
+	week := domain.Week(r.URL.Query().Get("week"))
+	suggestions, err := h.Books.ListSuggestions(r.Context(), week)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	out := make([]map[string]any, 0, len(suggestions))
+	for _, s := range suggestions {
+		out = append(out, suggestionResponse(s))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"suggestions": out})
+}
+
+func suggestionResponse(s *domain.Suggestion) map[string]any {
+	var book map[string]any
+	if s.Book != nil {
+		book = bookResponse(s.Book)
+	}
+	return map[string]any{
+		"id":           s.ID,
+		"book_id":      s.BookID,
+		"book":         book,
+		"suggested_by": s.SuggestedBy,
+		"week":         string(s.Week),
+		"reason":       s.Reason,
+		"vote_count":   s.VoteCount,
+		"created_at":   s.CreatedAt,
+	}
+}
+
+func bookResponse(b *domain.Book) map[string]any {
+	return map[string]any{
+		"id":         b.ID,
+		"title":      b.Title,
+		"author":     b.Author,
+		"cover_url":  b.CoverURL,
+		"synopsis":   b.Synopsis,
+		"pdf_url":    b.PDFURL,
+		"source":     b.Source,
+		"created_at": b.CreatedAt,
+	}
+}
+
+type voteRequest struct {
+	SuggestionID string `json:"suggestion_id"`
+}
+
+func (h *Handler) Vote(w http.ResponseWriter, r *http.Request) {
+	userID, _ := userIDFromContext(r.Context())
+	var req voteRequest
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, domain.ErrValidation)
+		return
+	}
+	vote, err := h.Books.Vote(r.Context(), userID, req.SuggestionID)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"id":            vote.ID,
+		"user_id":       vote.UserID,
+		"suggestion_id": vote.SuggestionID,
+		"week":          string(vote.Week),
+		"created_at":    vote.CreatedAt,
+	})
+}
+
+func (h *Handler) BookOfTheWeek(w http.ResponseWriter, r *http.Request) {
+	result, err := h.Books.BookOfTheWeek(r.Context())
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	resp := map[string]any{"week": string(result.Week), "votes": result.Votes}
+	if result.Suggestion != nil {
+		resp["suggestion"] = suggestionResponse(result.Suggestion)
+	} else {
+		resp["suggestion"] = nil
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+// --- Streak ---
+
+func (h *Handler) GetMyStreak(w http.ResponseWriter, r *http.Request) {
+	userID, _ := userIDFromContext(r.Context())
+	streak, err := h.Streaks.GetStreak(r.Context(), userID)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"current": streak.Current,
+		"longest": streak.Longest,
+	})
+}
