@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AnimatePresence, motion } from 'motion/react';
 import { useForm } from 'react-hook-form';
@@ -26,10 +26,23 @@ import {
   LeaveGuard,
 } from '@/shared/ui';
 import { useMe } from '@/modules/profile';
-import { useSuggestBook, useSuggestions } from '../hooks';
+import { useBookSearch, useSuggestBook, useSuggestions } from '../hooks';
 import { suggestSchema, type SuggestValues } from '../model/rules';
 import { BookCover } from '../components/BookCover';
 import { CoverPreview } from '../components/CoverPreview';
+import { BookSuggestions } from '../components/BookSuggestions';
+import type { OpenLibraryBook } from '../openLibrary';
+
+/** The value after the person stops typing for `ms`. */
+function useDebounced<T>(value: T, ms: number) {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
+import { plural } from '@/shared/lib/plural';
 
 const norm = (s: string) => s.trim().toLocaleLowerCase('pt-BR');
 
@@ -44,7 +57,7 @@ export function SuggestPage() {
   const { data: suggestions } = useSuggestions();
   const { data: me } = useMe();
   const [fire, setFire] = useState(0);
-  const { register, handleSubmit, watch, formState } = useForm<SuggestValues>({
+  const { register, handleSubmit, watch, formState, setValue } = useForm<SuggestValues>({
     resolver: zodResolver(suggestSchema),
     defaultValues: { title: '', author: '', reason: '' },
   });
@@ -52,6 +65,39 @@ export function SuggestPage() {
   const author = watch('author');
   const reason = watch('reason');
   const errors = formState.errors;
+
+  // Open Library suggestions under "Título".
+  const [olOpen, setOlOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [picked, setPicked] = useState<OpenLibraryBook | null>(null);
+  const query = useDebounced(title, 350);
+  const search = useBookSearch(olOpen ? query : '');
+  const results = search.data ?? [];
+  const listOpen = olOpen && title.trim().length >= 3;
+  const pick = (b: OpenLibraryBook) => {
+    setValue('title', b.title.slice(0, 120), { shouldValidate: true, shouldDirty: true });
+    setValue('author', b.author.slice(0, 80), { shouldValidate: true, shouldDirty: true });
+    setPicked(b);
+    setOlOpen(false);
+    setActive(-1);
+  };
+  const onTitleKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (!listOpen || results.length === 0) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const d = e.key === 'ArrowDown' ? 1 : -1;
+      setActive((i) => (i + d + results.length) % results.length);
+    } else if (e.key === 'Enter' && active >= 0) {
+      e.preventDefault(); // pick, don't submit
+      pick(results[active]);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setOlOpen(false);
+    }
+  };
+  const titleField = register('title');
+  // The real cover shows in the preview only while the form still says what was picked.
+  const pickedCover = picked && picked.title.slice(0, 120) === title && picked.author.slice(0, 80) === author ? picked.coverId : undefined;
   const daysLeft = 7 - localWeekday();
 
   const duplicate =
@@ -79,7 +125,7 @@ export function SuggestPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Eyebrow>Votação da semana</Eyebrow>
           <StatusDot>
-            <b className="font-semibold text-fg">{suggestions?.length ?? 0} sugestões</b> ·{' '}
+            <b className="font-semibold text-fg">{suggestions?.length ?? 0} {plural(suggestions?.length ?? 0, 'sugestão', 'sugestões')}</b> ·{' '}
             {daysLeft === 0 ? 'último dia' : `${daysLeft} ${daysLeft === 1 ? 'dia' : 'dias'} até domingo`}
           </StatusDot>
         </div>
@@ -96,15 +142,49 @@ export function SuggestPage() {
       />
       <form onSubmit={onSubmit} noValidate className="@container">
         <div className="grid items-start gap-10 @xl:grid-cols-[minmax(0,1fr)_15rem]">
-          <div className="flex flex-col gap-5">
-            <div className="grid gap-4 rounded-[28px] bg-surface p-6 shadow-card @md:grid-cols-2">
+          {/* Its own container: title and author sit side by side only when this column is wide enough. */}
+          <div className="@container/fields flex flex-col gap-5">
+            <div className="grid gap-4 rounded-[28px] bg-surface p-6 shadow-card @md/fields:grid-cols-2">
               <Field label="Título" error={errors.title?.message}>
-                <Input {...register('title')} placeholder="Ex.: O Alienista" autoFocus aria-invalid={!!errors.title} maxLength={120} />
+                <div className="relative">
+                  <Input
+                    {...titleField}
+                    onChange={(e) => {
+                      void titleField.onChange(e);
+                      setOlOpen(true);
+                      setActive(-1);
+                    }}
+                    onBlur={(e) => {
+                      void titleField.onBlur(e);
+                      setOlOpen(false);
+                    }}
+                    onKeyDown={onTitleKey}
+                    placeholder="Ex.: O Alienista"
+                    autoFocus
+                    autoComplete="off"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={listOpen && results.length > 0}
+                    aria-controls="ol-books"
+                    aria-activedescendant={listOpen && active >= 0 ? `ol-books-${active}` : undefined}
+                    aria-invalid={!!errors.title}
+                    maxLength={120}
+                  />
+                  <BookSuggestions
+                    id="ol-books"
+                    open={listOpen}
+                    books={results}
+                    loading={search.isFetching}
+                    active={active}
+                    onPick={pick}
+                    onHover={setActive}
+                  />
+                </div>
               </Field>
               <Field label="Autor" error={errors.author?.message}>
                 <Input {...register('author')} placeholder="Ex.: Machado de Assis" aria-invalid={!!errors.author} maxLength={80} />
               </Field>
-              <label className="flex flex-col gap-1.5 @md:col-span-2">
+              <label className="flex flex-col gap-1.5 @md/fields:col-span-2">
                 <span className="flex items-baseline justify-between text-[13px] font-medium text-muted">
                   Por que ler esse?
                   <span className="text-[11px] tabular-nums">{reason.length}</span>
@@ -169,7 +249,7 @@ export function SuggestPage() {
           <div className="flex flex-col items-center gap-3 @xl:sticky @xl:top-8">
             <Eyebrow>Prévia</Eyebrow>
             <div className="relative">
-              <CoverPreview title={title} author={author} />
+              <CoverPreview title={title} author={author} coverId={pickedCover} />
               <Sticker tone="yellow" rotate={-8} delay={0.5} icon={<IconCheck size={14} />} className="absolute -bottom-3 -left-6 z-10">
                 1 voto por pessoa
               </Sticker>
