@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"regexp"
 	"strings"
 	"time"
 )
@@ -11,6 +12,12 @@ type Role string
 const (
 	RoleMember Role = "member"
 	RoleAdmin  Role = "admin"
+)
+
+var (
+	instagramHandle = regexp.MustCompile(`^[A-Za-z0-9._]{1,30}$`)
+	linkedinHandle  = regexp.MustCompile(`^[\p{L}\p{N}_%-]{1,100}$`)
+	githubHandle    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,38}$`)
 )
 
 // User is a member of the AceleraDev book club. Identity comes from
@@ -25,6 +32,9 @@ type User struct {
 	AvatarHash             string
 	Bio                    string
 	PhotoURL               string
+	Instagram              string
+	Linkedin               string
+	Github                 string
 	CurrentlyReadingBookID *string
 	Role                   Role
 	CreatedAt              time.Time
@@ -39,7 +49,16 @@ func (u *User) Validate() error {
 	if strings.TrimSpace(u.DiscordID) == "" {
 		return ErrValidation
 	}
+	if !validHandle(instagramHandle, u.Instagram) ||
+		!validHandle(linkedinHandle, u.Linkedin) ||
+		!validHandle(githubHandle, u.Github) {
+		return ErrValidation
+	}
 	return nil
+}
+
+func validHandle(pattern *regexp.Regexp, handle string) bool {
+	return handle == "" || pattern.MatchString(handle)
 }
 
 // Profile is the public view of a user, with reading stats.

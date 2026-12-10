@@ -6,6 +6,9 @@ export interface User {
   discord_username: string;
   bio: string;
   photo_url: string;
+  instagram: string;
+  linkedin: string;
+  github: string;
   currently_reading_book_id: string | null;
   role: 'member' | 'admin';
   created_at: string;

@@ -362,3 +362,22 @@ func TestPostgresActivities(t *testing.T) {
 		t.Fatalf("ActiveDates vazio = %v", empty)
 	}
 }
+
+func TestPostgresUsersSocialHandles(t *testing.T) {
+	db := testDB(t)
+	ctx := context.Background()
+	users := &PostgresUsers{DB: db}
+	u := seedUser(t, db)
+
+	u.Instagram, u.Linkedin, u.Github = "ana.lima", "ana-lima", "analima"
+	if err := users.Update(ctx, u); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	got, err := users.FindByID(ctx, u.ID)
+	if err != nil {
+		t.Fatalf("FindByID: %v", err)
+	}
+	if got.Instagram != u.Instagram || got.Linkedin != u.Linkedin || got.Github != u.Github {
+		t.Fatalf("redes não persistidas: %+v", got)
+	}
+}

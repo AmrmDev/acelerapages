@@ -54,6 +54,9 @@ func (s *ProfileService) GetProfile(ctx context.Context, userID string) (*domain
 type UpdateProfileInput struct {
 	Bio                    *string
 	PhotoURL               *string
+	Instagram              *string
+	Linkedin               *string
+	Github                 *string
 	CurrentlyReadingBookID *string
 }
 
@@ -68,6 +71,15 @@ func (s *ProfileService) UpdateProfile(ctx context.Context, userID string, in Up
 	}
 	if in.PhotoURL != nil {
 		user.PhotoURL = *in.PhotoURL
+	}
+	if in.Instagram != nil {
+		user.Instagram = *in.Instagram
+	}
+	if in.Linkedin != nil {
+		user.Linkedin = *in.Linkedin
+	}
+	if in.Github != nil {
+		user.Github = *in.Github
 	}
 	if in.CurrentlyReadingBookID != nil {
 		user.CurrentlyReadingBookID = in.CurrentlyReadingBookID

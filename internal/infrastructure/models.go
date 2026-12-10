@@ -23,6 +23,9 @@ type userRow struct {
 	AvatarHash             string    `bun:"avatar_hash"`
 	Bio                    string    `bun:"bio"`
 	PhotoURL               string    `bun:"photo_url"`
+	Instagram              string    `bun:"instagram"`
+	Linkedin               string    `bun:"linkedin"`
+	Github                 string    `bun:"github"`
 	CurrentlyReadingBookID *string   `bun:"currently_reading_book_id"`
 	Role                   string    `bun:"role"`
 	CreatedAt              time.Time `bun:"created_at"`
@@ -38,6 +41,9 @@ func userRowFromDomain(u *domain.User) *userRow {
 		AvatarHash:             u.AvatarHash,
 		Bio:                    u.Bio,
 		PhotoURL:               u.PhotoURL,
+		Instagram:              u.Instagram,
+		Linkedin:               u.Linkedin,
+		Github:                 u.Github,
 		CurrentlyReadingBookID: u.CurrentlyReadingBookID,
 		Role:                   string(u.Role),
 		CreatedAt:              u.CreatedAt,
@@ -54,6 +60,9 @@ func (r *userRow) toDomain() *domain.User {
 		AvatarHash:             r.AvatarHash,
 		Bio:                    r.Bio,
 		PhotoURL:               r.PhotoURL,
+		Instagram:              r.Instagram,
+		Linkedin:               r.Linkedin,
+		Github:                 r.Github,
 		CurrentlyReadingBookID: r.CurrentlyReadingBookID,
 		Role:                   domain.Role(r.Role),
 		CreatedAt:              r.CreatedAt,

@@ -50,3 +50,36 @@ test.describe('navegação', () => {
     expect(await dark()).toBe(!before);
   });
 });
+
+test.describe('redes sociais', () => {
+  test('salvar por link ou @usuário mostra os links no perfil', async ({ page }) => {
+    await page.goto('/me');
+    await expect(page.getByRole('list', { name: 'Redes sociais' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Editar perfil' }).click();
+    await page.getByLabel('Instagram').fill('@rafa.lima');
+    await page.getByLabel('LinkedIn').fill('https://www.linkedin.com/in/rafa-lima/');
+    await page.getByLabel('GitHub').fill('rafalima');
+    await page.getByRole('button', { name: 'Salvar' }).click();
+
+    await expect(page.getByRole('link', { name: 'Instagram' })).toHaveAttribute('href', 'https://www.instagram.com/rafa.lima');
+    await page.reload();
+    await expect(page.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/in/rafa-lima');
+    await expect(page.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/rafalima');
+  });
+
+  test('link de outro site é barrado: nenhum PATCH', async ({ page, api }) => {
+    await page.goto('/me');
+    await page.getByRole('button', { name: 'Editar perfil' }).click();
+    await page.getByLabel('GitHub').fill('https://outro-site.com/rafa');
+    await expect(page.getByText('Use seu usuário ou o link do seu perfil no GitHub')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Salvar' })).toBeDisabled();
+    expect(api.count('PATCH', '/me')).toBe(0);
+  });
+
+  test('dá para ver as redes de outra pessoa, só as preenchidas', async ({ page }) => {
+    await page.goto('/users/u-2');
+    await expect(page.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/marinacodes');
+    await expect(page.getByRole('link', { name: 'LinkedIn' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Instagram' })).toHaveCount(0);
+  });
+});

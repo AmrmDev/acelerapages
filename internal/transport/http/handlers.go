@@ -52,6 +52,9 @@ func publicUser(u *domain.User) map[string]any {
 		"discord_username":          u.DiscordUsername,
 		"bio":                       u.Bio,
 		"photo_url":                 u.PhotoURL,
+		"instagram":                 u.Instagram,
+		"linkedin":                  u.Linkedin,
+		"github":                    u.Github,
 		"currently_reading_book_id": u.CurrentlyReadingBookID,
 		"role":                      string(u.Role),
 		"created_at":                u.CreatedAt,
@@ -73,6 +76,9 @@ func (h *Handler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Bio                    *string `json:"bio"`
 		PhotoURL               *string `json:"photo_url"`
+		Instagram              *string `json:"instagram"`
+		Linkedin               *string `json:"linkedin"`
+		Github                 *string `json:"github"`
 		CurrentlyReadingBookID *string `json:"currently_reading_book_id"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
@@ -82,6 +88,9 @@ func (h *Handler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 	user, err := h.Profiles.UpdateProfile(r.Context(), userID, application.UpdateProfileInput{
 		Bio:                    req.Bio,
 		PhotoURL:               req.PhotoURL,
+		Instagram:              req.Instagram,
+		Linkedin:               req.Linkedin,
+		Github:                 req.Github,
 		CurrentlyReadingBookID: req.CurrentlyReadingBookID,
 	})
 	if err != nil {

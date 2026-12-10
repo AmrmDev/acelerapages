@@ -18,6 +18,7 @@ import type { User } from '@/modules/auth/model/types';
 import type { Post, PostType } from '@/modules/feed/model/types';
 import type { Book, Suggestion } from '@/modules/books/model/types';
 import { isoWeek, localDay } from '@/shared/lib/time';
+import { SOCIAL_NETWORKS, isValidHandle } from '@/modules/profile/model/social';
 
 type Res = { status: number; data: unknown };
 
@@ -54,6 +55,9 @@ export function createMockApi({ latency = true }: { latency?: boolean } = {}) {
     discord_id: String(100000 + i),
     bio: i === 0 ? 'Front-end no AceleraDev. Lendo um clássico por mês.' : '',
     photo_url: avatar(i),
+    instagram: '',
+    linkedin: i === 1 ? 'marina-costa' : '',
+    github: i === 1 ? 'marinacodes' : '',
     currently_reading_book_id: null,
     // Rafa organizes the club in the demo, so the admin area can be tried out.
     role: (i === 0 ? 'admin' : 'member') as 'admin' | 'member',
@@ -275,6 +279,12 @@ export function createMockApi({ latency = true }: { latency?: boolean } = {}) {
       const u = users.find((x) => x.id === me)!;
       if (typeof b.bio === 'string') u.bio = b.bio;
       if (typeof b.photo_url === 'string') u.photo_url = b.photo_url;
+      for (const { key } of SOCIAL_NETWORKS) {
+        const handle = b[key];
+        if (typeof handle !== 'string') continue;
+        if (!isValidHandle(key, handle)) return { status: 400, data: { error: 'validation failed' } };
+        u[key] = handle;
+      }
       if (typeof b.currently_reading_book_id === 'string') {
         if (!books.some((x) => x.id === b.currently_reading_book_id)) return fail(500, 'internal error');
         u.currently_reading_book_id = b.currently_reading_book_id;

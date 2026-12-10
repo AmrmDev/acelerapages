@@ -7,7 +7,10 @@ import { list, rise } from '@/shared/motion/presets';
 import { Avatar, Button, EmptyState, ErrorNote, Field, IconBookmark, IconFlame, IconTrophy, Input, LeaveGuard, PagesLoader, StatPill, Textarea } from '@/shared/ui';
 import { PostCard } from '@/modules/feed';
 import { useMe, useUpdateMe, useUserProfile } from '../hooks';
+import type { User } from '@/modules/auth';
 import type { Profile } from '../model/types';
+import { SOCIAL_NETWORKS, isValidHandle, toHandle } from '../model/social';
+import { SocialLinks } from '../components/SocialLinks';
 import { CurrentlyReading } from '../components/CurrentlyReading';
 import { Bookshelf } from '../components/Bookshelf';
 
@@ -59,13 +62,15 @@ function ProfileView({ profile, editable }: { profile: Profile; editable: boolea
 
         <AnimatePresence mode="wait" initial={false}>
           {editing ? (
-            <ProfileEditor key="edit" bio={user.bio} photoUrl={user.photo_url} onDone={() => setEditing(false)} />
+            <ProfileEditor key="edit" user={user} onDone={() => setEditing(false)} />
           ) : (
             <motion.p key="bio" variants={rise} initial="hidden" animate="show" exit={{ opacity: 0 }} className="max-w-lg text-[15px] leading-relaxed">
               {user.bio || <span className="text-muted">{editable ? 'Conte em uma linha o que você gosta de ler.' : 'Sem bio ainda.'}</span>}
             </motion.p>
           )}
         </AnimatePresence>
+
+        {!editing && <SocialLinks user={user} />}
 
         <CurrentlyReading user={user} />
 
@@ -103,14 +108,24 @@ function ProfileView({ profile, editable }: { profile: Profile; editable: boolea
 }
 
 /**
- * PATCH /me: bio and photo (the README's editable fields). The photo starts
- * as the Discord avatar; a custom URL is kept across logins.
+ * PATCH /me: bio, photo and social networks. The photo starts as the
+ * Discord avatar; a custom URL is kept across logins.
  */
-function ProfileEditor({ bio: initialBio, photoUrl, onDone }: { bio: string; photoUrl: string; onDone: () => void }) {
+function ProfileEditor({ user, onDone }: { user: User; onDone: () => void }) {
+  const { bio: initialBio, photo_url: photoUrl } = user;
+  const initialSocial = { instagram: user.instagram ?? '', linkedin: user.linkedin ?? '', github: user.github ?? '' };
+  const [social, setSocial] = useState(initialSocial);
   const [bio, setBio] = useState(initialBio);
   const [photo, setPhoto] = useState(photoUrl);
   const update = useUpdateMe();
   const photoValid = photo.trim() === '' || /^https?:\/\/\S+$/i.test(photo.trim());
+  const handles = {
+    instagram: toHandle('instagram', social.instagram),
+    linkedin: toHandle('linkedin', social.linkedin),
+    github: toHandle('github', social.github),
+  };
+  const valid = photoValid && SOCIAL_NETWORKS.every((n) => isValidHandle(n.key, handles[n.key]));
+  const dirty = bio !== initialBio || photo !== photoUrl || SOCIAL_NETWORKS.some((n) => social[n.key] !== initialSocial[n.key]);
   return (
     <motion.form
       initial={{ opacity: 0, y: 6 }}
@@ -119,11 +134,11 @@ function ProfileEditor({ bio: initialBio, photoUrl, onDone }: { bio: string; pho
       className="flex max-w-lg flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!photoValid) return;
-        update.mutate({ bio: bio.trim(), photo_url: photo.trim() }, { onSuccess: onDone });
+        if (!valid) return;
+        update.mutate({ bio: bio.trim(), photo_url: photo.trim(), ...handles }, { onSuccess: onDone });
       }}
     >
-      <LeaveGuard when={(bio !== initialBio || photo !== photoUrl) && !update.isSuccess} message="As mudanças no perfil ainda não foram salvas." />
+      <LeaveGuard when={dirty && !update.isSuccess} message="As mudanças no perfil ainda não foram salvas." />
       <Field label="Bio">
         <Textarea value={bio} onChange={(e) => setBio(e.target.value)} maxLength={160} className="min-h-20" autoFocus />
         <span className="self-end text-[12px] tabular-nums text-muted">{bio.length}/160</span>
@@ -134,9 +149,20 @@ function ProfileEditor({ bio: initialBio, photoUrl, onDone }: { bio: string; pho
           <Input type="url" value={photo} onChange={(e) => setPhoto(e.target.value)} placeholder="https://…" aria-invalid={!photoValid} />
         </div>
       </Field>
+      {SOCIAL_NETWORKS.map((n) => (
+        <Field key={n.key} label={n.label} error={isValidHandle(n.key, handles[n.key]) ? undefined : `Use seu usuário ou o link do seu perfil no ${n.label}`}>
+          <Input
+            value={social[n.key]}
+            onChange={(e) => setSocial((s) => ({ ...s, [n.key]: e.target.value }))}
+            placeholder="usuário ou link do perfil"
+            autoComplete="off"
+            aria-invalid={!isValidHandle(n.key, handles[n.key])}
+          />
+        </Field>
+      ))}
       {update.error && <ErrorNote>{errorMessage(update.error)}</ErrorNote>}
       <div className="flex gap-2">
-        <Button type="submit" size="sm" loading={update.isPending} disabled={!photoValid} title={photoValid ? undefined : 'Corrija o link da foto para salvar'}>
+        <Button type="submit" size="sm" loading={update.isPending} disabled={!valid} title={valid ? undefined : 'Corrija os campos marcados para salvar'}>
           Salvar
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onDone}>
