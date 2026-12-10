@@ -14,17 +14,17 @@ import (
 	"sort"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-
-	"github.com/AmrmDev/acelerapages/internal/infrastructure"
 )
 
 func main() {
-	// Migrate only needs the database: do not require JWT_SECRET or the
-	// Discord settings, which are API-only configuration.
-	databaseURL := infrastructure.DatabaseURL()
 	dir := os.Getenv("MIGRATIONS_DIR")
 	if dir == "" {
 		dir = "migrations"
+	}
+
+	databaseURL := os.Getenv("DATABASE_URL")
+	if databaseURL == "" {
+		log.Fatal("DATABASE_URL is required")
 	}
 
 	ctx := context.Background()
