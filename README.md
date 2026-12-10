@@ -125,6 +125,10 @@ então a API não precisa de CORS — o mesmo desenho do proxy do Vite.
 1. New Project → Deploy from GitHub repo (`AmrmDev/acelerapages`), branch
    `main`, Auto Deploy ligado (todo push na `main` = novo deploy) e
    "Wait for CI" ligado, para o deploy só começar com o CI verde.
+   O Auto Deploy só existe depois que um membro do workspace conecta a
+   conta do GitHub no Railway (Settings → Integrations) com acesso ao
+   repositório `AmrmDev/acelerapages` — sem isso não há trigger e merge
+   na `main` não deploya sozinho (conferir em `repoTriggers`, hoje vazio).
    O `railway.json` da raiz fixa o build (`Dockerfile`), o start em
    `/app/api`, o pre-deploy `/app/migrate` (aplica as migrations antes do
    deploy; é idempotente), o healthcheck `/health` e a política de restart
