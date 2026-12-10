@@ -12,6 +12,7 @@ import { HoverCard } from '@/shared/motion/HoverCard';
 import { Tilt } from '@/shared/motion/Tilt';
 import {
   Eyebrow,
+  PoweredBy,
   IconBook,
   IconBookmark,
   IconCheck,
@@ -227,7 +228,7 @@ function Hero() {
           O clube do livro do AceleraDev. Só para membros do servidor no Discord.{USE_MOCKS && ' (modo demonstração)'}
         </motion.p>
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.05, duration: 0.5, ease }} className="mt-6">
-          <PoweredBy />
+          <PoweredBy tone="dark" />
         </motion.div>
       </motion.div>
 
@@ -639,7 +640,7 @@ function Footer() {
         <div className="max-w-xs">
           <Logo className="text-[15px]" />
           <p className="mt-3 text-[13px] leading-relaxed text-white/60">O clube do livro da comunidade AceleraDev. Feito pela comunidade.</p>
-          <PoweredBy className="mt-5" />
+          <PoweredBy tone="dark" className="mt-5" />
         </div>
         <div className="flex gap-16">
           {cols.map(([title, links]) => (
@@ -787,25 +788,3 @@ function Showcase() {
   );
 }
 
-/** The club is an AceleraDev community project. */
-function PoweredBy({ className = '' }: { className?: string }) {
-  return (
-    <motion.span
-      whileHover={{ y: -2 }}
-      className={`inline-flex items-center gap-2.5 rounded-full bg-[#202026] py-1.5 pl-1.5 pr-4 text-[14px] text-white/70 shadow-[0_10px_24px_-12px_rgb(0_0_0/0.8)] ${className}`}
-    >
-      <motion.img
-        src="/aceleradev.svg"
-        alt=""
-        aria-hidden
-        draggable={false}
-        className="size-8 rounded-full"
-        whileHover={{ rotate: 360 }}
-        transition={{ duration: 0.8, ease }}
-      />
-      <span>
-        Powered by <b className="font-semibold text-white">AceleraDev</b>
-      </span>
-    </motion.span>
-  );
-}

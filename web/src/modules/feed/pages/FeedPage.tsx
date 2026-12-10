@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Feather } from 'lucide-react';
 import { errorMessage } from '@/shared/api/errors';
 import { list } from '@/shared/motion/presets';
-import { Button, EmptyState, ErrorNote, PagesLoader, Tabs } from '@/shared/ui';
+import { Button, EmptyState, ErrorNote, PagesLoader, PoweredBy, Tabs } from '@/shared/ui';
 import { useMe, useUpdateMe } from '@/modules/profile';
 import { WeekBanner } from '@/modules/books';
 import { useMyStreak } from '@/modules/streak';
@@ -122,6 +122,10 @@ export function FeedPage() {
           </div>
         )}
         {!feed.hasNextPage && !!feed.data?.length && <p className="py-8 text-center text-[13px] text-muted">Você chegou ao fim. 📚</p>}
+        {/* Wide screens show it under the right rail; smaller ones, at the end of the feed. */}
+        <div className="flex justify-center pb-4 xl:hidden">
+          <PoweredBy />
+        </div>
       </section>
     </div>
   );
