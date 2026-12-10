@@ -39,6 +39,21 @@ test.describe('sugestões do Open Library em "Sugerir"', () => {
     await expect(page.getByRole('listbox')).toHaveCount(0);
   });
 
+  test('Esc fecha a lista mesmo com a busca ainda carregando', async ({ page }) => {
+    // a slow Open Library: the list opens in its loading state
+    await page.route(/^https:\/\/openlibrary\.org\/search\.json\?q=/, async (route) => {
+      await new Promise((r) => setTimeout(r, 4000));
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ docs: [] }) });
+    });
+    await page.goto('/sugerir');
+    const title = page.getByRole('combobox', { name: 'Título' });
+    await title.fill('Um livro qualquer');
+    await expect(page.getByRole('listbox')).toBeVisible();
+    await title.press('Escape');
+    // closes on Esc (exit animation included), well before the search answers at 4s
+    await expect(page.getByRole('listbox')).toHaveCount(0, { timeout: 3000 });
+  });
+
   test('sem resultado, nada aparece e dá para digitar livre', async ({ page }) => {
     await page.goto('/sugerir');
     const title = page.getByRole('combobox', { name: 'Título' });
