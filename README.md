@@ -110,6 +110,16 @@ servidor do AceleraDev (quem não é membro recebe 403) e cria ou encontra
 o usuário pelo id do Discord, com nome e foto vindos do perfil. A sessão
 continua sendo um JWT de 24h, enviado como `Authorization: Bearer`.
 
+## Admins
+
+Não há rota nem tela para promover alguém: quem é admin é decidido em
+`ADMIN_DISCORD_IDS` (issue #3) — uma lista de ids de usuário do Discord,
+separados por vírgula, no `.env`. Quem estiver na lista vira admin no
+primeiro login (ou no próximo login, se já tiver conta). Sem a variável,
+todo mundo nasce `member` e o `/admin` não abre para ninguém. Remover um
+id da lista não rebaixa ninguém; para rebaixar, rode no Postgres:
+`UPDATE users SET role = 'member' WHERE discord_username = '...';`
+
 ## API
 
 Autenticação: `Authorization: Bearer <token>` em todas as rotas, exceto as marcadas como públicas.

@@ -3,6 +3,7 @@ package infrastructure
 import (
 	"errors"
 	"os"
+	"strings"
 )
 
 // Config holds the runtime configuration, read from environment variables.
@@ -46,15 +47,21 @@ type DiscordConfig struct {
 	ClientSecret string
 	RedirectURI  string
 	GuildID      string
+	// AdminDiscordIDs lists the Discord user ids that are admins of the
+	// community (issue #3). Optional: when empty, nobody is promoted and
+	// everyone logs in as member. Listed ids are promoted to admin on
+	// login; removing an id from the list does not demote anyone.
+	AdminDiscordIDs []string
 }
 
 // LoadDiscordConfig reads the Discord settings from the environment.
 func LoadDiscordConfig() (*DiscordConfig, error) {
 	cfg := &DiscordConfig{
-		ClientID:     os.Getenv("DISCORD_CLIENT_ID"),
-		ClientSecret: os.Getenv("DISCORD_CLIENT_SECRET"),
-		RedirectURI:  os.Getenv("DISCORD_REDIRECT_URI"),
-		GuildID:      os.Getenv("DISCORD_GUILD_ID"),
+		ClientID:        os.Getenv("DISCORD_CLIENT_ID"),
+		ClientSecret:    os.Getenv("DISCORD_CLIENT_SECRET"),
+		RedirectURI:     os.Getenv("DISCORD_REDIRECT_URI"),
+		GuildID:         os.Getenv("DISCORD_GUILD_ID"),
+		AdminDiscordIDs: parseIDList(os.Getenv("ADMIN_DISCORD_IDS")),
 	}
 	switch {
 	case cfg.ClientID == "":
@@ -74,4 +81,16 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// parseIDList splits a comma-separated env value into ids, trimming
+// spaces and dropping empties. "" returns nil.
+func parseIDList(s string) []string {
+	var ids []string
+	for _, part := range strings.Split(s, ",") {
+		if id := strings.TrimSpace(part); id != "" {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
