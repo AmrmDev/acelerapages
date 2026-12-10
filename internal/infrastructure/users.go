@@ -23,7 +23,7 @@ func (r *PostgresUsers) Create(ctx context.Context, u *domain.User) error {
 
 func (r *PostgresUsers) Update(ctx context.Context, u *domain.User) error {
 	res, err := r.DB.NewUpdate().Model(userRowFromDomain(u)).
-		Column("name", "bio", "photo_url", "currently_reading_book_id", "role", "updated_at").
+		Column("name", "bio", "photo_url", "instagram", "linkedin", "github", "currently_reading_book_id", "role", "updated_at").
 		Where("id = ?", u.ID).
 		Exec(ctx)
 	if err != nil {

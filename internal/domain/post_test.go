@@ -1,6 +1,9 @@
 package domain
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func intPtr(n int) *int { return &n }
 
@@ -43,5 +46,27 @@ func TestUserValidate(t *testing.T) {
 	}
 	if err := (&User{Name: "Pedro", DiscordID: ""}).Validate(); err == nil {
 		t.Fatal("empty discord id should fail")
+	}
+}
+
+func TestUserValidateSocialHandles(t *testing.T) {
+	cases := []struct {
+		name  string
+		user  User
+		valid bool
+	}{
+		{"sem redes", User{}, true},
+		{"todas preenchidas", User{Instagram: "ana.lima_1", Linkedin: "ana-júlia-123", Github: "ana-lima"}, true},
+		{"instagram com url", User{Instagram: "https://instagram.com/ana"}, false},
+		{"instagram longo", User{Instagram: strings.Repeat("a", 31)}, false},
+		{"linkedin com barra", User{Linkedin: "in/ana"}, false},
+		{"github com esquema", User{Github: "javascript:alert(1)"}, false},
+		{"github começando com hífen", User{Github: "-ana"}, false},
+	}
+	for _, c := range cases {
+		c.user.Name, c.user.DiscordID = "Ana", "1"
+		if err := c.user.Validate(); (err == nil) != c.valid {
+			t.Errorf("%s: err = %v, valid = %v", c.name, err, c.valid)
+		}
 	}
 }

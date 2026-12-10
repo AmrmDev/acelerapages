@@ -14,5 +14,8 @@ export interface Profile {
 export interface UpdateProfileInput {
   bio?: string;
   photo_url?: string;
+  instagram?: string;
+  linkedin?: string;
+  github?: string;
   currently_reading_book_id?: string;
 }
