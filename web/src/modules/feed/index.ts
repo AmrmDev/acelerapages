@@ -4,4 +4,4 @@ export { useCreatePost } from './hooks/useCreatePost';
 export { useRecentPosts } from './hooks/useRecentPosts';
 export { PostCard } from './components/PostCard';
 export { RatingStars } from './components/RatingStars';
-export { FeedPage } from './pages/FeedPage';
+// Pages are not exported here: the router lazy-loads each one from its file (code splitting).
