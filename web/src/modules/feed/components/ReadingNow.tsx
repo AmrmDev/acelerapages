@@ -1,7 +1,8 @@
 import { motion } from 'motion/react';
 import { Link } from 'react-router';
 import { list, rise } from '@/shared/motion/presets';
-import { Avatar, softToneFor } from '@/shared/ui';
+import { softToneFor } from '@/shared/ui';
+import { AuthorAvatar } from '@/modules/profile';
 import { cn } from '@/shared/lib/cn';
 import { useFeed } from '../hooks/useFeed';
 
@@ -11,7 +12,7 @@ const MAX = 6;
  * "Lendo agora": the latest reading update of each member, as a grid that
  * always fits — no clipped card at the edge. Extra readers become "+N".
  */
-export function ReadingNow({ meId, mePhoto }: { meId?: string; mePhoto?: string }) {
+export function ReadingNow() {
   const { data: posts } = useFeed('reading');
   const seen = new Set<string>();
   const readers = (posts ?? []).filter((p) => !seen.has(p.user_id) && seen.add(p.user_id));
@@ -31,7 +32,7 @@ export function ReadingNow({ meId, mePhoto }: { meId?: string; mePhoto?: string 
                 whileTap={{ scale: 0.98 }}
                 className={cn('flex items-center gap-2.5 rounded-2xl p-2 pr-3 shadow-card transition-shadow hover:shadow-pop', softToneFor(p.user_id))}
               >
-                <Avatar name={p.user_name} src={p.user_id === meId ? mePhoto : undefined} size={36} />
+                <AuthorAvatar userId={p.user_id} name={p.user_name} size={36} />
                 <span className="flex min-w-0 flex-col leading-tight">
                   <span className="truncate text-[13px] font-semibold">{p.user_name.split(' ')[0]}</span>
                   <span className="truncate font-serif text-[12px] italic text-fg/75">{p.book_title}</span>

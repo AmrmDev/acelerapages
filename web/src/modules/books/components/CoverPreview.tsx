@@ -58,7 +58,7 @@ export function CoverPreview({ title, author, coverId }: { title: string; author
         </p>
 
         {/* Picked from the Open Library suggestions: the real cover fades in on top. */}
-        {coverId ? <RealCover key={coverId} src={coverImageUrl(coverId, 'M')} onFail={() => undefined} /> : null}
+        {coverId ? <RealCover key={coverId} src={coverImageUrl(coverId, 'M')} onFail={() => undefined} reveal /> : null}
       </motion.div>
     </motion.div>
   );

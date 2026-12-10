@@ -59,7 +59,7 @@ export function FeedPage() {
       <Composer name={meUser?.name ?? ''} photo={meUser?.photo_url} />
       <WeekBanner />
       <CommunityPulse />
-      <ReadingNow meId={meUser?.id} mePhoto={meUser?.photo_url} />
+      <ReadingNow />
 
       <section>
         <div className="flex items-center justify-between gap-3 pb-3">

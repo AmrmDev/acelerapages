@@ -3,13 +3,32 @@ import { motion } from 'motion/react';
 import { ease } from '@/shared/motion/presets';
 
 /**
- * The real cover arriving on top of the generated one: it swings open from
- * the spine like a book cover, settles on a soft spring, and a light sheen
- * crosses it once. Nothing shows until the image has loaded, so a slow or
- * missing cover never flashes. With reduced motion, it only fades in.
+ * The real cover on top of the generated one. Nothing shows until the image
+ * has loaded, so a slow or missing cover never flashes.
+ *
+ * Across the site the cover is simply there, with no transition. Only the
+ * Sugerir preview passes `reveal`: while the member types, the cover is the
+ * generated one, and when they pick a book its real cover swings open from
+ * the spine like a book, with a light sheen crossing it once. With reduced
+ * motion, the reveal is a plain fade.
  */
-export function RealCover({ src, onFail }: { src: string; onFail: () => void }) {
+export function RealCover({ src, onFail, reveal = false }: { src: string; onFail: () => void; reveal?: boolean }) {
   const [loaded, setLoaded] = useState(false);
+  if (!reveal) {
+    return (
+      <img
+        src={src}
+        alt=""
+        aria-hidden
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onLoad={() => setLoaded(true)}
+        onError={onFail}
+        className={loaded ? 'absolute inset-0 size-full object-cover' : 'absolute inset-0 size-full object-cover invisible'}
+      />
+    );
+  }
   return (
     <span className="absolute inset-0 [perspective:700px]" aria-hidden>
       <motion.img

@@ -134,3 +134,24 @@ test.describe('feed', () => {
     expect(patch[0]!.body).toEqual({ currently_reading_book_id: 'b-1' }); // Rafa's own reading post is Dom Casmurro
   });
 });
+
+test.describe('fotos dos autores', () => {
+  const PHOTO = '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#5865f2"/></svg>';
+
+  test('feed e "Lendo agora" mostram a foto de cada pessoa, não só a minha', async ({ page }) => {
+    await page.route(/^https:\/\/cdn\.discordapp\.com\//, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: PHOTO }));
+    await page.reload();
+    // Marina is not the signed-in user: her photo comes from her profile
+    const marina = page.locator('span[title="Marina Costa"] img');
+    await expect(marina.first()).toBeVisible();
+    expect(await marina.count()).toBeGreaterThan(1); // "Lendo agora" and her posts
+  });
+
+  test('foto que não carrega (link velho) vira as iniciais', async ({ page }) => {
+    await page.route(/^https:\/\/cdn\.discordapp\.com\//, (route) => route.fulfill({ status: 404, body: '' }));
+    await page.reload();
+    const marina = page.locator('span[title="Marina Costa"]').first();
+    await expect(marina).toHaveText('MC');
+    await expect(marina.locator('img')).toHaveCount(0);
+  });
+});
