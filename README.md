@@ -122,7 +122,9 @@ então a API não precisa de CORS — o mesmo desenho do proxy do Vite.
 
 ### Railway (API + Postgres)
 
-1. New Project → Deploy from GitHub repo (`AmrmDev/acelerapages`).
+1. New Project → Deploy from GitHub repo (`AmrmDev/acelerapages`), branch
+   `main`, Auto Deploy ligado (todo push na `main` = novo deploy) e
+   "Wait for CI" ligado, para o deploy só começar com o CI verde.
    O `railway.json` da raiz fixa o build (`Dockerfile`), o start em
    `/app/api`, o pre-deploy `/app/migrate` (aplica as migrations antes do
    deploy; é idempotente), o healthcheck `/health` e a política de restart
@@ -144,7 +146,8 @@ então a API não precisa de CORS — o mesmo desenho do proxy do Vite.
 ### Vercel (front)
 
 1. Import do mesmo repositório, Root Directory `web`, framework Vite
-   (`npm run build`, saída `dist`).
+   (`npm run build`, saída `dist`). Production Branch = `main`: cada push
+   na `main` vira deploy de produção automaticamente (PRs viram preview).
 2. `web/vercel.json` já aponta para o domínio do serviço `api` no Railway
    (`https://api-production-b478b626.up.railway.app`). Se o domínio mudar,
    atualize o destino aqui. O rewrite mantém o front chamando `/api` na
@@ -154,12 +157,40 @@ então a API não precisa de CORS — o mesmo desenho do proxy do Vite.
 ### CI/CD
 
 `.github/workflows/ci.yml` roda em PRs e na `main` (Backend, Migrations com
-Postgres 16, Frontend e build da imagem). `.github/workflows/cd.yml` roda na
-`main` e publica os binários da API/`migrate` e o `dist` do front como
-artifact de 14 dias. O deploy real fica com a integração GitHub do Railway
+Postgres 16 — aplica tudo duas vezes e roda os testes de integração —,
+Frontend e build da imagem). `.github/workflows/cd.yml` roda na `main` e
+publica os binários da API/`migrate` e o `dist` do front como artifact de
+14 dias. O deploy real fica com a integração GitHub do Railway e da Vercel
 (push na `main` = novo deploy). Não há `RAILWAY_TOKEN` nos secrets do
 repositório; se for adicionado, use apenas `${{ secrets.RAILWAY_TOKEN }}` —
 nunca em texto.
+
+O que acontece ao mergear um PR na `main`:
+
+1. CI roda; com "Wait for CI" ligado no serviço do Railway, o deploy espera
+   os checks passarem.
+2. Railway builda o `Dockerfile`, roda o pre-deploy `/app/migrate` e só
+   depois sobe `/app/api`; se a migration falhar, o deploy é abortado e a
+   versão anterior continua no ar.
+3. A Vercel publica o front em paralelo (push na `main`).
+
+### Migrations
+
+`cmd/migrate` aplica os arquivos de `migrations/` em ordem de nome e
+registra cada um na tabela `schema_migrations`:
+
+- cada arquivo roda **uma vez só**, então um `ALTER TABLE` novo pode ser
+  escrito sem `IF NOT EXISTS` que não quebra o deploy seguinte;
+- o SQL e o registro entram na mesma transação: ou aplica inteiro, ou nada;
+- um advisory lock evita que dois deploys concorrentes apliquem o mesmo
+  arquivo ao mesmo tempo;
+- sem nenhum `.sql` no diretório, falha em vez de subir com o schema errado.
+
+Para mudar o esquema, crie `migrations/002_<descricao>.sql` (nunca edite um
+arquivo já aplicado — ele não roda de novo). Escreva a mudança compatível
+com a versão que ainda está no ar, porque a migration roda antes do deploy
+da API: adicione coluna como nullable/default, faça backfill, e só remova o
+que ninguém usa em um deploy posterior.
 
 ### Limites do Free do Railway
 

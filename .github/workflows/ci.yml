@@ -69,8 +69,8 @@ jobs:
         run: |
           go run ./cmd/migrate
           go run ./cmd/migrate
-      - name: Testes de integração dos repositórios
-        run: go test ./internal/infrastructure
+      - name: Testes de integração (migrations + repositórios)
+        run: go test ./cmd/migrate ./internal/infrastructure
 
   image:
     name: Imagem (Docker)
