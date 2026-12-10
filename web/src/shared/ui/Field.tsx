@@ -25,5 +25,5 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
   { className, ...props },
   ref,
 ) {
-  return <textarea ref={ref} className={cn(control, 'min-h-28 resize-y py-3 leading-relaxed', className)} {...props} />;
+  return <textarea ref={ref} className={cn(control, 'min-h-28 max-h-80 resize-none py-3 leading-relaxed [field-sizing:content]', className)} {...props} />;
 });
