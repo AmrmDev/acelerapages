@@ -1,7 +1,8 @@
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getBookOfTheWeek, listSuggestions, suggestBook, vote } from '../api';
 import type { SuggestValues } from '../model/rules';
-import { cachedCoverId, coverKey, findCoverId, searchBooks } from '../openLibrary';
+import { cachedCoverId, coverKey, findCoverId, searchBooks, type OpenLibraryBook } from '../openLibrary';
 
 /** BookService.BookOfTheWeek — public route. */
 export function useBookOfTheWeek() {
@@ -72,4 +73,62 @@ export function useBookSearch(query: string) {
     staleTime: 5 * 60_000,
     retry: false,
   });
+}
+
+/** The value after the person stops typing for `ms`. */
+function useDebounced<T>(value: T, ms: number) {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
+
+/** Combobox behaviour of a book title field backed by the Open Library search. */
+export function useBookAutocomplete(id: string, title: string, onPick: (b: OpenLibraryBook) => void) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const query = useDebounced(title, 350);
+  const search = useBookSearch(open ? query : '');
+  const results = search.data ?? [];
+  const listOpen = open && title.trim().length >= 3;
+  const notFound = listOpen && query === title && !search.isFetching && (search.isError || search.data?.length === 0);
+  const pick = (b: OpenLibraryBook) => {
+    onPick(b);
+    setOpen(false);
+    setActive(-1);
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (!listOpen || results.length === 0) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const d = e.key === 'ArrowDown' ? 1 : -1;
+      setActive((i) => (i + d + results.length) % results.length);
+    } else if (e.key === 'Enter' && active >= 0) {
+      e.preventDefault();
+      pick(results[active]);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setOpen(false);
+    }
+  };
+  return {
+    notFound,
+    onType: () => {
+      setOpen(true);
+      setActive(-1);
+    },
+    close: () => setOpen(false),
+    inputProps: {
+      onKeyDown,
+      autoComplete: 'off',
+      role: 'combobox',
+      'aria-autocomplete': 'list' as const,
+      'aria-expanded': listOpen && results.length > 0,
+      'aria-controls': id,
+      'aria-activedescendant': listOpen && active >= 0 ? `${id}-${active}` : undefined,
+    },
+    listProps: { id, open: listOpen, books: results, loading: search.isFetching, active, onPick: pick, onHover: setActive },
+  };
 }

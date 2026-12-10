@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AnimatePresence, motion } from 'motion/react';
 import { useForm } from 'react-hook-form';
@@ -26,22 +26,13 @@ import {
   LeaveGuard,
 } from '@/shared/ui';
 import { useMe } from '@/modules/profile';
-import { useBookSearch, useSuggestBook, useSuggestions } from '../hooks';
+import { useBookAutocomplete, useSuggestBook, useSuggestions } from '../hooks';
 import { suggestSchema, type SuggestValues } from '../model/rules';
 import { BookCover } from '../components/BookCover';
 import { CoverPreview } from '../components/CoverPreview';
 import { BookSuggestions } from '../components/BookSuggestions';
 import type { OpenLibraryBook } from '../openLibrary';
 
-/** The value after the person stops typing for `ms`. */
-function useDebounced<T>(value: T, ms: number) {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
 import { plural } from '@/shared/lib/plural';
 
 const norm = (s: string) => s.trim().toLocaleLowerCase('pt-BR');
@@ -67,34 +58,12 @@ export function SuggestPage() {
   const errors = formState.errors;
 
   // Open Library suggestions under "Título".
-  const [olOpen, setOlOpen] = useState(false);
-  const [active, setActive] = useState(-1);
   const [picked, setPicked] = useState<OpenLibraryBook | null>(null);
-  const query = useDebounced(title, 350);
-  const search = useBookSearch(olOpen ? query : '');
-  const results = search.data ?? [];
-  const listOpen = olOpen && title.trim().length >= 3;
-  const pick = (b: OpenLibraryBook) => {
+  const books = useBookAutocomplete('ol-books', title, (b) => {
     setValue('title', b.title.slice(0, 120), { shouldValidate: true, shouldDirty: true });
     setValue('author', b.author.slice(0, 80), { shouldValidate: true, shouldDirty: true });
     setPicked(b);
-    setOlOpen(false);
-    setActive(-1);
-  };
-  const onTitleKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (!listOpen || results.length === 0) return;
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      const d = e.key === 'ArrowDown' ? 1 : -1;
-      setActive((i) => (i + d + results.length) % results.length);
-    } else if (e.key === 'Enter' && active >= 0) {
-      e.preventDefault(); // pick, don't submit
-      pick(results[active]);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      setOlOpen(false);
-    }
-  };
+  });
   const titleField = register('title');
   // The real cover shows in the preview only while the form still says what was picked.
   const pickedCover = picked && picked.title.slice(0, 120) === title && picked.author.slice(0, 80) === author ? picked.coverId : undefined;
@@ -151,34 +120,19 @@ export function SuggestPage() {
                     {...titleField}
                     onChange={(e) => {
                       void titleField.onChange(e);
-                      setOlOpen(true);
-                      setActive(-1);
+                      books.onType();
                     }}
                     onBlur={(e) => {
                       void titleField.onBlur(e);
-                      setOlOpen(false);
+                      books.close();
                     }}
-                    onKeyDown={onTitleKey}
+                    {...books.inputProps}
                     placeholder="Ex.: O Alienista"
                     autoFocus
-                    autoComplete="off"
-                    role="combobox"
-                    aria-autocomplete="list"
-                    aria-expanded={listOpen && results.length > 0}
-                    aria-controls="ol-books"
-                    aria-activedescendant={listOpen && active >= 0 ? `ol-books-${active}` : undefined}
                     aria-invalid={!!errors.title}
                     maxLength={120}
                   />
-                  <BookSuggestions
-                    id="ol-books"
-                    open={listOpen}
-                    books={results}
-                    loading={search.isFetching}
-                    active={active}
-                    onPick={pick}
-                    onHover={setActive}
-                  />
+                  <BookSuggestions {...books.listProps} />
                 </div>
               </Field>
               <Field label="Autor" error={errors.author?.message}>
