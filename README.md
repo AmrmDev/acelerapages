@@ -122,20 +122,24 @@ então a API não precisa de CORS — o mesmo desenho do proxy do Vite.
 
 ### Railway (API + Postgres)
 
-1. New Project → Deploy from GitHub repo (`AmrmDev/acelerapages`). O
-   `Dockerfile` da raiz builda a API e o `migrate`; o start é `/app/api`.
-2. Settings → Deploy: Healthcheck Path `/health` e Pre-deploy Command
-   `/app/migrate` (aplica as migrations antes do deploy; é idempotente).
-   Config as Code (`railway.toml`) está descontinuado — essas opções ficam
-   no dashboard.
-3. Add → Database → PostgreSQL (single-node no Free).
-4. Variáveis do serviço da API:
+1. New Project → Deploy from GitHub repo (`AmrmDev/acelerapages`).
+   O `railway.json` da raiz fixa o build (`Dockerfile`), o start em
+   `/app/api`, o pre-deploy `/app/migrate` (aplica as migrations antes do
+   deploy; é idempotente), o healthcheck `/health` e a política de restart
+   (`ON_FAILURE`, 5 tentativas). Config as Code está em desuso para
+   serviços novos: se algum valor não for aplicado, confirme no dashboard
+   em Settings → Deploy.
+2. Add → Database → PostgreSQL (single-node no Free).
+3. Variáveis do serviço da API (só nomes; valores nunca vão para o git):
    - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (rede privada, sem TLS);
-   - `JWT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`,
-     `DISCORD_GUILD_ID`, `ADMIN_DISCORD_IDS` (ver `.env.example`);
+   - `JWT_SECRET` — segredo aleatório seu;
+   - `DISCORD_CLIENT_ID`;
+   - `DISCORD_CLIENT_SECRET`;
+   - `DISCORD_GUILD_ID`;
    - `DISCORD_REDIRECT_URI` = `https://<front>.vercel.app/auth/callback`;
+   - `ADMIN_DISCORD_IDS` — ids separados por vírgula (pode ficar vazio);
    - `PORT` é injetado pelo Railway e já é lido pela API.
-5. Deploy. Confira `https://<api>.up.railway.app/health`.
+4. Deploy. Confira `https://<api>.up.railway.app/health`.
 
 ### Vercel (front)
 
@@ -145,6 +149,16 @@ então a API não precisa de CORS — o mesmo desenho do proxy do Vite.
    O rewrite mantém o front chamando `/api` na própria origem (sem CORS) e
    serve o `index.html` nas rotas do React.
 3. Nenhuma env de build é obrigatória (`VITE_USE_MOCKS` é só do `dev:mock`).
+
+### CI/CD
+
+`.github/workflows/ci.yml` roda em PRs e na `main` (Backend, Migrations com
+Postgres 16, Frontend e build da imagem). `.github/workflows/cd.yml` roda na
+`main` e publica os binários da API/`migrate` e o `dist` do front como
+artifact de 14 dias. O deploy real fica com a integração GitHub do Railway
+(push na `main` = novo deploy). Não há `RAILWAY_TOKEN` nos secrets do
+repositório; se for adicionado, use apenas `${{ secrets.RAILWAY_TOKEN }}` —
+nunca em texto.
 
 ### Limites do Free do Railway
 
