@@ -4,7 +4,7 @@ import { timeAgo } from '@/shared/lib/time';
 import { rise } from '@/shared/motion/presets';
 import { Avatar, IconBookmark, IconCheck } from '@/shared/ui';
 import { BookCover } from '@/modules/books';
-import { AuthorStreak } from '@/modules/profile';
+import { AuthorAvatar, AuthorStreak } from '@/modules/profile';
 import type { Post } from '../model/types';
 import { RatingStars } from './RatingStars';
 
@@ -30,7 +30,7 @@ export function PostCard({ post, photo, pin }: { post: Post; photo?: string; pin
     <motion.article variants={rise} layout="position" className="group flex gap-3.5 rounded-3xl bg-surface p-5 shadow-card">
       <Link to={`/users/${post.user_id}`} className="shrink-0">
         <motion.span whileHover={{ scale: 1.08 }} className="block">
-          <Avatar name={post.user_name || '?'} src={photo} size={40} />
+          {photo ? <Avatar name={post.user_name || '?'} src={photo} size={40} /> : <AuthorAvatar userId={post.user_id} name={post.user_name || '?'} size={40} />}
         </motion.span>
       </Link>
 

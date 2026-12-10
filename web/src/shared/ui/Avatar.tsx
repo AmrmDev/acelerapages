@@ -36,8 +36,8 @@ interface AvatarProps {
  * author's name, so they always use the fallback.
  */
 export function Avatar({ name, src, size = 36, className, ring }: AvatarProps) {
-  const [broken, setBroken] = useState(false);
-  const showImg = src && !broken;
+  const [broken, setBroken] = useState<string | null>(null);
+  const showImg = src && broken !== src;
   return (
     <span
       className={cn(
@@ -51,7 +51,7 @@ export function Avatar({ name, src, size = 36, className, ring }: AvatarProps) {
       title={name}
     >
       {showImg ? (
-        <img src={src} alt="" className="size-full object-cover" onError={() => setBroken(true)} />
+        <img src={src} alt="" className="size-full object-cover" onError={() => setBroken(src)} />
       ) : (
         initials(name)
       )}
