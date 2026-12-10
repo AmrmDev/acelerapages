@@ -42,17 +42,58 @@ docs/               # discovery e decisões
 
 ## Rodando local
 
-Pré-requisitos: Docker (com Compose), Go 1.25 e Node.js/npm.
+Pré-requisitos: Docker (com Compose), Go 1.25+, Node.js 22+/npm e `make`.
+
+O caminho principal é o `Makefile` — ele é a preparação oficial do projeto:
+
+```bash
+make setup   # do zero: pré-requisitos, .env, Postgres healthy, migrations e dependências
+make run     # API na 8080 e front na 5173, com o proxy /api do Vite
+make test    # go test ./... no backend + npm test no web/
+make         # lista os alvos disponíveis (igual a make help)
+```
+
+`make setup` pode rodar quantas vezes quiser: usa um `.env` existente sem
+sobrescrever, não apaga o banco e não falha se o ambiente já estiver
+pronto. Quando não existe `.env`, ele é criado a partir do `.env.example`
+(placeholders de dev; troque o `JWT_SECRET` e, para o login funcionar,
+preencha as credenciais reais do Discord — seção abaixo). Nunca commite o
+`.env`.
+
+Confira se subiu (`make run` deixa a API e o front rodando no mesmo
+terminal; pare com Ctrl+C):
+
+```bash
+curl http://localhost:8080/health        # {"service":"acelerapages","status":"ok"}
+curl http://localhost:5173/api/health    # mesmo retorno, via proxy do Vite
+```
+
+E abra http://localhost:5173 no navegador. Com os placeholders do
+`.env.example` a API e o front sobem e o `/health` responde, mas o login
+com Discord só funciona com as credenciais reais preenchidas no `.env`.
+
+### make no Windows
+
+As receitas do Makefile usam um shell POSIX, sem depender de WSL:
+
+1. Instale o make com `winget install ezwinports.make`, `choco install make`
+   ou, no MSYS2, `pacman -S make`.
+2. Rode os comandos do `make` no **Git Bash** (ou no shell do MSYS2).
+   PowerShell e cmd não servem: o `bash` que eles encontram em
+   `C:\Windows\System32` é só o atalho do WSL.
+3. O `make setup` checa Docker, Go, Node/npm e a versão do Go, e diz o que
+   falta instalar.
+
+### Alternativa manual (sem make)
+
+Os passos são os mesmos que o `make setup` automatiza:
 
 ```bash
 # 1. Postgres 16 local (porta 5432). Aguarde ficar "healthy":
 docker compose up -d
 docker compose ps
 
-# 2. Configuração local. O .env.example já traz os valores do Postgres
-#    do compose e placeholders de dev; troque o JWT_SECRET e, para o
-#    login funcionar, preencha as credenciais reais do Discord (seção
-#    abaixo). Nunca commite o .env.
+# 2. Configuração local (nunca commite o .env):
 cp .env.example .env
 set -a; . ./.env; set +a
 
@@ -71,16 +112,7 @@ npm install
 npm run dev   # http://localhost:5173, com proxy /api -> API na 8080
 ```
 
-Confira se subiu:
-
-```bash
-curl http://localhost:8080/health        # {"service":"acelerapages","status":"ok"}
-curl http://localhost:5173/api/health    # mesmo retorno, via proxy do Vite
-```
-
-E abra http://localhost:5173 no navegador. Com os placeholders do
-`.env.example` a API e o front sobem e o `/health` responde, mas o login
-com Discord só funciona com as credenciais reais preenchidas no `.env`.
+Confira com os mesmos `curl` acima.
 
 ## Login com Discord
 
