@@ -4,7 +4,7 @@ import type { OpenLibraryBook } from '../openLibrary';
 import { coverImageUrl } from '../openLibrary';
 
 /**
- * Open Library results under the title field of "Sugerir". Picking one
+ * Open Library results under a book title field. Picking one
  * fills title and author with the catalogue spelling (fewer duplicates like
  * "o alienista" vs "O Alienista"). Purely a helper: the person can ignore
  * it and type anything, and what is sent to the API is still the form.

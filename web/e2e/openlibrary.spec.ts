@@ -88,3 +88,64 @@ test('o voto da semana continua lembrado numa aba nova', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('listitem').filter({ hasText: 'Frankenstein' }).getByText('Seu voto')).toBeVisible();
 });
+
+test.describe('busca de livro no post', () => {
+  for (const tab of ['Lendo agora', 'Resenha']) {
+    test(`${tab}: um campo só; escolher o livro leva título e autor`, async ({ page, api }) => {
+      await page.goto('/');
+      await page.getByRole('button', { name: tab }).click();
+      await expect(page.getByPlaceholder('Autor')).toHaveCount(0);
+      const book = page.getByRole('combobox', { name: 'Livro' });
+      await book.fill('O alien');
+      await page.getByRole('option', { name: /O Alienista/ }).click();
+      await expect(book).toHaveValue('O Alienista');
+      await expect(page.getByText('de Machado de Assis')).toBeVisible();
+      await expect(page.getByPlaceholder('Autor')).toHaveCount(0);
+      if (tab === 'Resenha') {
+        await page.getByRole('radiogroup', { name: 'Nota' }).getByRole('radio', { name: '4 de 5' }).click();
+        await page.getByPlaceholder('O que você achou?').fill('Muito bom.');
+      } else {
+        await page.getByPlaceholder('Página').fill('10');
+        await page.getByPlaceholder(/comentário rápido/).fill('Muito bom.');
+      }
+      await page.getByRole('button', { name: 'Publicar' }).click();
+      await expect(page.getByText('Muito bom.')).toBeVisible();
+      expect(api.count('POST', '/posts')).toBe(1);
+      const sent = api.calls.find((c) => c.method === 'POST' && c.path === '/posts')!.body;
+      expect(sent).toMatchObject({ title: 'O Alienista', author: 'Machado de Assis' });
+    });
+  }
+
+  test('mudar o título depois de escolher descarta o autor antigo', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Resenha' }).click();
+    const book = page.getByRole('combobox', { name: 'Livro' });
+    await book.fill('O alien');
+    await book.press('ArrowDown');
+    await expect(page.getByRole('option').first()).toBeVisible();
+    await book.press('ArrowDown');
+    await book.press('Enter');
+    await expect(page.getByText('de Machado de Assis')).toBeVisible();
+    await book.fill('Outro livro qualquer');
+    await expect(page.getByText('de Machado de Assis')).toHaveCount(0);
+    await expect(page.getByPlaceholder('Autor')).toHaveValue('');
+  });
+
+  test('Open Library fora do ar: o campo de autor aparece e dá para postar', async ({ page }) => {
+    await page.route(/^https:\/\/openlibrary\.org\/search\.json/, (route) => route.fulfill({ status: 500, body: '' }));
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Lendo agora' }).click();
+    await page.getByRole('combobox', { name: 'Livro' }).fill('Dom Casmurro');
+    await expect(page.getByPlaceholder('Autor')).toBeVisible();
+  });
+
+  test('publicar sem escolher da lista pede o autor', async ({ page, api }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Lendo agora' }).click();
+    await page.getByRole('combobox', { name: 'Livro' }).fill('It');
+    await page.getByRole('button', { name: 'Publicar' }).click();
+    await expect(page.getByText('De quem?')).toBeVisible();
+    await expect(page.getByPlaceholder('Autor')).toBeVisible();
+    expect(api.count('POST', '/posts')).toBe(0);
+  });
+});

@@ -4,9 +4,11 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Controller, useForm } from 'react-hook-form';
 import { X } from 'lucide-react';
 import { errorMessage } from '@/shared/api/errors';
+import { cn } from '@/shared/lib/cn';
 import { Burst } from '@/shared/motion/Burst';
 import { ease, spring } from '@/shared/motion/presets';
 import { Link } from 'react-router';
+import { BookSuggestions, useBookAutocomplete } from '@/modules/books';
 import { Avatar, Button, ErrorNote, Field, IconBook, IconSend, IconSparkles, IconStar, Input, LeaveGuard, Tabs, Textarea } from '@/shared/ui';
 import { useCreatePost } from '../hooks/useCreatePost';
 import { postFormSchema, type PostFormValues } from '../model/rules';
@@ -19,7 +21,8 @@ const toNumber = (v: unknown) => (v === '' || v === null || v === undefined ? un
 /**
  * "Postar" from the discovery: reading update (page or chapter) or review
  * (rating 1..5). The pill morphs into the form. The book goes as title +
- * author — the API finds it or creates it.
+ * author — the API finds it or creates it. The author comes from the picked
+ * search result; its field only shows when the search can't provide one.
  */
 export function Composer({ name, photo }: { name: string; photo?: string }) {
   const [open, setOpen] = useState(false);
@@ -33,6 +36,18 @@ export function Composer({ name, photo }: { name: string; photo?: string }) {
   const [wTitle, wAuthor, wContent] = watch(['title', 'author', 'text']);
   const hasDraft = !!(wTitle?.trim() || wAuthor?.trim() || wContent?.trim());
   const errors = formState.errors;
+  const [pickedAuthor, setPickedAuthor] = useState<string | null>(null);
+  const [askAuthor, setAskAuthor] = useState(false);
+  const books = useBookAutocomplete('composer-books', wTitle, (b) => {
+    const author = b.author.slice(0, 80);
+    setValue('title', b.title.slice(0, 120), { shouldValidate: formState.isSubmitted });
+    setValue('author', author, { shouldValidate: formState.isSubmitted });
+    setPickedAuthor(author);
+    setAskAuthor(!author);
+  });
+  if (books.notFound && !askAuthor) setAskAuthor(true);
+  const showAuthor = !pickedAuthor && (askAuthor || !!wAuthor || !!errors.author);
+  const titleField = register('title');
 
   const openAs = (t: PostType) => {
     setValue('type', t);
@@ -44,13 +59,15 @@ export function Composer({ name, photo }: { name: string; photo?: string }) {
       onSuccess: () => {
         setFire((f) => f + 1);
         reset(empty);
+        setPickedAuthor(null);
+        setAskAuthor(false);
         setOpen(false);
       },
     }),
   );
 
   return (
-    <motion.div layout transition={spring} className="relative overflow-hidden rounded-[28px] bg-surface shadow-card" style={{ borderRadius: 28 }}>
+    <motion.div layout transition={spring} className={cn('relative rounded-[28px] bg-surface shadow-card', !open && 'overflow-hidden')} style={{ borderRadius: 28 }}>
       <LeaveGuard when={hasDraft} message="Seu post ainda não foi publicado. Se sair agora, o rascunho se perde." />
       <AnimatePresence mode="popLayout" initial={false}>
         {!open ? (
@@ -122,13 +139,39 @@ export function Composer({ name, photo }: { name: string; photo?: string }) {
               </motion.button>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-3">
               <Field error={errors.title?.message}>
-                <Input placeholder="Livro" autoFocus {...register('title')} aria-invalid={!!errors.title} />
+                <div className="relative">
+                  <Input
+                    {...titleField}
+                    {...books.inputProps}
+                    onChange={(e) => {
+                      void titleField.onChange(e);
+                      if (pickedAuthor !== null) {
+                        setValue('author', '');
+                        setPickedAuthor(null);
+                      }
+                      books.onType();
+                    }}
+                    onBlur={(e) => {
+                      void titleField.onBlur(e);
+                      books.close();
+                    }}
+                    placeholder="Livro"
+                    aria-label="Livro"
+                    autoFocus
+                    aria-invalid={!!errors.title}
+                    maxLength={120}
+                  />
+                  <BookSuggestions {...books.listProps} />
+                </div>
+                {pickedAuthor && <span className="truncate px-1 text-[13px] text-muted">de {pickedAuthor}</span>}
               </Field>
-              <Field error={errors.author?.message}>
-                <Input placeholder="Autor" {...register('author')} aria-invalid={!!errors.author} />
-              </Field>
+              {showAuthor && (
+                <Field error={errors.author?.message}>
+                  <Input placeholder="Autor" {...register('author')} aria-invalid={!!errors.author} maxLength={80} />
+                </Field>
+              )}
             </div>
 
             <AnimatePresence mode="wait" initial={false}>

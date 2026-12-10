@@ -1,5 +1,6 @@
 export type { Book, Suggestion, Vote, BookOfTheWeek, Week } from './model/types';
-export { useBookOfTheWeek, useSuggestions, useSuggestBook, useVote } from './hooks';
+export { useBookOfTheWeek, useSuggestions, useSuggestBook, useVote, useBookAutocomplete } from './hooks';
+export { BookSuggestions } from './components/BookSuggestions';
 export { BookCover } from './components/BookCover';
 export { BookOfTheWeekCard } from './components/BookOfTheWeekCard';
 export { WeekBanner } from './components/WeekBanner';
