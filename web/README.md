@@ -20,7 +20,9 @@ No modo `dev:mock` o login é simulado e os dados são de exemplo; tudo volta ao
 O front fala com a API sempre por `/api` na mesma origem:
 
 - **dev**: o Vite repassa `/api/*` para a API (`vite.config.ts`).
-- **produção (VPS)**: o proxy reverso (nginx/Caddy) serve o `dist/` e repassa `/api/*` para a API, removendo o prefixo `/api`.
+- **produção (Vercel + Railway)**: a Vercel serve o `dist/` e o rewrite de
+  `vercel.json` repassa `/api/*` para a API no Railway, removendo o prefixo
+  `/api`.
 
 Login com Discord: `DISCORD_REDIRECT_URI` aponta para `<url-do-front>/auth/callback`
 (ex.: `http://localhost:5173/auth/callback`), cadastrada também em OAuth2 → Redirects no app do Discord.

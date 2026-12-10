@@ -26,21 +26,21 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	pool, err := infrastructure.NewPool(ctx, cfg.DatabaseURL)
+	db, err := infrastructure.NewDB(cfg.DatabaseURL)
 	if err != nil {
 		log.Fatalf("database: %v", err)
 	}
-	defer pool.Close()
-	if err := pool.Ping(ctx); err != nil {
+	defer db.Close()
+	if err := db.PingContext(ctx); err != nil {
 		log.Fatalf("database ping: %v", err)
 	}
 
-	users := &infrastructure.PostgresUsers{Pool: pool}
-	books := &infrastructure.PostgresBooks{Pool: pool}
-	suggestions := &infrastructure.PostgresSuggestions{Pool: pool}
-	votes := &infrastructure.PostgresVotes{Pool: pool}
-	posts := &infrastructure.PostgresPosts{Pool: pool}
-	activities := &infrastructure.PostgresActivities{Pool: pool}
+	users := &infrastructure.PostgresUsers{DB: db}
+	books := &infrastructure.PostgresBooks{DB: db}
+	suggestions := &infrastructure.PostgresSuggestions{DB: db}
+	votes := &infrastructure.PostgresVotes{DB: db}
+	posts := &infrastructure.PostgresPosts{DB: db}
+	activities := &infrastructure.PostgresActivities{DB: db}
 
 	tokens := infrastructure.NewJWTIssuer(cfg.JWTSecret)
 	discord := infrastructure.NewDiscordAPI(discordCfg.ClientID, discordCfg.ClientSecret, discordCfg.RedirectURI)

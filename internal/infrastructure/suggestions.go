@@ -2,59 +2,37 @@ package infrastructure
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/uptrace/bun"
 
 	"github.com/AmrmDev/acelerapages/internal/domain"
 )
 
-// PostgresSuggestions implements application.SuggestionRepository.
+// PostgresSuggestions implements application.SuggestionRepository with Bun.
 type PostgresSuggestions struct {
-	Pool *pgxpool.Pool
+	DB *bun.DB
 }
 
-func isUniqueViolation(err error) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "23505"
-}
+// suggestionVotes joins each suggestion with its vote count in a single
+// query, so ListByWeek stays one round trip.
+const suggestionVotes = `LEFT JOIN (
+	SELECT suggestion_id, COUNT(*) AS cnt FROM votes GROUP BY suggestion_id
+) AS v ON v.suggestion_id = suggestion.id`
 
-func scanSuggestion(row pgx.Row) (*domain.Suggestion, error) {
-	var s domain.Suggestion
-	var book domain.Book
-	var week string
-	err := row.Scan(
-		&s.ID, &s.BookID, &s.SuggestedBy, &week, &s.Reason, &s.VoteCount, &s.CreatedAt,
-		&book.ID, &book.Title, &book.Author, &book.CoverURL, &book.Synopsis, &book.PDFURL, &book.Source, &book.CreatedAt,
-	)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, domain.ErrSuggestionNotFound
-		}
-		return nil, err
-	}
-	s.Week = domain.Week(week)
-	s.Book = &book
-	return &s, nil
-}
-
-const suggestionSelect = `
-	SELECT s.id, s.book_id, s.suggested_by, s.week, s.reason,
-		COALESCE(v.cnt, 0) AS vote_count, s.created_at,
-		b.id, b.title, b.author, b.cover_url, b.synopsis, b.pdf_url, b.source, b.created_at
-	FROM suggestions s
-	JOIN books b ON b.id = s.book_id
-	LEFT JOIN (SELECT suggestion_id, COUNT(*) AS cnt FROM votes GROUP BY suggestion_id) v
-		ON v.suggestion_id = s.id`
+const suggestionColumns = `suggestion.*, COALESCE(v.cnt, 0) AS vote_count`
 
 func (r *PostgresSuggestions) Create(ctx context.Context, s *domain.Suggestion) error {
 	s.ID = newUUID()
-	_, err := r.Pool.Exec(ctx, `
-		INSERT INTO suggestions (id, book_id, suggested_by, week, reason, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6)`,
-		s.ID, s.BookID, s.SuggestedBy, string(s.Week), s.Reason, s.CreatedAt)
+	_, err := r.DB.NewInsert().Model(&suggestionRow{
+		ID:          s.ID,
+		BookID:      s.BookID,
+		SuggestedBy: s.SuggestedBy,
+		Week:        string(s.Week),
+		Reason:      s.Reason,
+		CreatedAt:   s.CreatedAt,
+	}).Exec(ctx)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return domain.ErrValidation // same book already suggested this week
@@ -65,23 +43,37 @@ func (r *PostgresSuggestions) Create(ctx context.Context, s *domain.Suggestion) 
 }
 
 func (r *PostgresSuggestions) FindByID(ctx context.Context, id string) (*domain.Suggestion, error) {
-	return scanSuggestion(r.Pool.QueryRow(ctx, suggestionSelect+` WHERE s.id=$1`, id))
-}
-
-func (r *PostgresSuggestions) ListByWeek(ctx context.Context, week domain.Week) ([]*domain.Suggestion, error) {
-	rows, err := r.Pool.Query(ctx, suggestionSelect+`
-		WHERE s.week=$1 ORDER BY vote_count DESC, s.created_at ASC`, string(week))
+	row := new(suggestionRow)
+	err := r.DB.NewSelect().Model(row).
+		ColumnExpr(suggestionColumns).
+		Relation("Book").
+		Join(suggestionVotes).
+		Where("suggestion.id = ?", id).
+		Scan(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, domain.ErrSuggestionNotFound
+	}
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	out := []*domain.Suggestion{}
-	for rows.Next() {
-		s, err := scanSuggestion(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, s)
+	return row.toDomain(), nil
+}
+
+func (r *PostgresSuggestions) ListByWeek(ctx context.Context, week domain.Week) ([]*domain.Suggestion, error) {
+	rows := []suggestionRow{}
+	err := r.DB.NewSelect().Model(&rows).
+		ColumnExpr(suggestionColumns).
+		Relation("Book").
+		Join(suggestionVotes).
+		Where("suggestion.week = ?", string(week)).
+		OrderExpr("vote_count DESC, suggestion.created_at ASC").
+		Scan(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return out, rows.Err()
+	out := make([]*domain.Suggestion, 0, len(rows))
+	for i := range rows {
+		out = append(out, rows[i].toDomain())
+	}
+	return out, nil
 }

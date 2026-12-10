@@ -3,22 +3,25 @@ package infrastructure
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/uptrace/bun"
 
 	"github.com/AmrmDev/acelerapages/internal/domain"
 )
 
-// PostgresVotes implements application.VoteRepository.
+// PostgresVotes implements application.VoteRepository with Bun.
 type PostgresVotes struct {
-	Pool *pgxpool.Pool
+	DB *bun.DB
 }
 
 func (r *PostgresVotes) Create(ctx context.Context, v *domain.Vote) error {
 	v.ID = newUUID()
-	_, err := r.Pool.Exec(ctx, `
-		INSERT INTO votes (id, user_id, suggestion_id, week, created_at)
-		VALUES ($1, $2, $3, $4, $5)`,
-		v.ID, v.UserID, v.SuggestionID, string(v.Week), v.CreatedAt)
+	_, err := r.DB.NewInsert().Model(&voteRow{
+		ID:           v.ID,
+		UserID:       v.UserID,
+		SuggestionID: v.SuggestionID,
+		Week:         string(v.Week),
+		CreatedAt:    v.CreatedAt,
+	}).Exec(ctx)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return domain.ErrAlreadyVoted
@@ -29,16 +32,14 @@ func (r *PostgresVotes) Create(ctx context.Context, v *domain.Vote) error {
 }
 
 func (r *PostgresVotes) HasVoted(ctx context.Context, userID string, week domain.Week) (bool, error) {
-	var exists bool
-	err := r.Pool.QueryRow(ctx,
-		`SELECT EXISTS(SELECT 1 FROM votes WHERE user_id=$1 AND week=$2)`,
-		userID, string(week)).Scan(&exists)
-	return exists, err
+	return r.DB.NewSelect().Model((*voteRow)(nil)).
+		Where("user_id = ? AND week = ?", userID, string(week)).
+		Exists(ctx)
 }
 
 func (r *PostgresVotes) CountBySuggestion(ctx context.Context, suggestionID string) (int, error) {
-	var n int
-	err := r.Pool.QueryRow(ctx,
-		`SELECT COUNT(*) FROM votes WHERE suggestion_id=$1`, suggestionID).Scan(&n)
-	return n, err
+	n, err := r.DB.NewSelect().Model((*voteRow)(nil)).
+		Where("suggestion_id = ?", suggestionID).
+		Count(ctx)
+	return int(n), err
 }

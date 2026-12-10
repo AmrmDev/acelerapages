@@ -22,7 +22,7 @@ O desenho completo do produto está em [docs/discovery.md](docs/discovery.md).
 ## Stack
 
 - Frontend: React + Vite (ou Next.js) — web responsiva.
-- Backend: Go — API REST.
+- Backend: Go — API REST, com Bun ORM sobre pgx.
 - Banco: Postgres.
 - Auth: login com Discord OAuth2 (membro do servidor AceleraDev) + sessão com JWT.
 
@@ -113,6 +113,46 @@ npm run dev   # http://localhost:5173, com proxy /api -> API na 8080
 ```
 
 Confira com os mesmos `curl` acima.
+
+## Deploy (Railway + Vercel)
+
+O backend e o Postgres ficam no Railway (plano Free) e o front na Vercel.
+O front chama `/api` na própria origem e a Vercel reescreve para o Railway,
+então a API não precisa de CORS — o mesmo desenho do proxy do Vite.
+
+### Railway (API + Postgres)
+
+1. New Project → Deploy from GitHub repo (`AmrmDev/acelerapages`). O
+   `Dockerfile` da raiz builda a API e o `migrate`; o start é `/app/api`.
+2. Settings → Deploy: Healthcheck Path `/health` e Pre-deploy Command
+   `/app/migrate` (aplica as migrations antes do deploy; é idempotente).
+   Config as Code (`railway.toml`) está descontinuado — essas opções ficam
+   no dashboard.
+3. Add → Database → PostgreSQL (single-node no Free).
+4. Variáveis do serviço da API:
+   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (rede privada, sem TLS);
+   - `JWT_SECRET`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`,
+     `DISCORD_GUILD_ID`, `ADMIN_DISCORD_IDS` (ver `.env.example`);
+   - `DISCORD_REDIRECT_URI` = `https://<front>.vercel.app/auth/callback`;
+   - `PORT` é injetado pelo Railway e já é lido pela API.
+5. Deploy. Confira `https://<api>.up.railway.app/health`.
+
+### Vercel (front)
+
+1. Import do mesmo repositório, Root Directory `web`, framework Vite
+   (`npm run build`, saída `dist`).
+2. Troque o destino em `web/vercel.json` pelo domínio da API no Railway.
+   O rewrite mantém o front chamando `/api` na própria origem (sem CORS) e
+   serve o `index.html` nas rotas do React.
+3. Nenhuma env de build é obrigatória (`VITE_USE_MOCKS` é só do `dev:mock`).
+
+### Limites do Free do Railway
+
+US$ 5 de crédito por mês, 1 projeto com até 3 serviços, 0.5 GB de volume,
+serviços dormem após 5–10 min sem tráfego (o primeiro request acorda, com
+alguns segundos de espera) e não há domínio próprio — domínio custom exige
+Hobby (US$ 5/mês). API e banco na mesma rede privada não consomem egress.
+
 
 ## Login com Discord
 
