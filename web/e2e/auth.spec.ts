@@ -1,0 +1,56 @@
+import { MOCK_TOKEN } from '../src/shared/api/mock';
+import { expect, test } from './fixtures';
+
+// Login is Discord-only and limited to AceleraDev guild members (README, discovery).
+test.describe('acesso', () => {
+  test('sem sessão, rotas protegidas mandam para o login; o livro da semana é público', async ({ page, api }) => {
+    for (const path of ['/', '/sugerir', '/me']) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/login$/);
+    }
+    await page.goto('/livro-da-semana');
+    await expect(page).toHaveURL(/\/livro-da-semana$/);
+    await expect(page.getByRole('heading', { name: 'Dom Casmurro' }).first()).toBeVisible();
+    expect(api.count('GET', '/me')).toBe(0); // no session, no protected call
+  });
+
+  test('login pelo Discord: o callback é chamado UMA vez e entra no feed', async ({ page, api }) => {
+    await page.goto('/login');
+    await page.getByRole('button', { name: 'Entrar com Discord' }).first().click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByText(/Oi,/)).toBeVisible();
+    // a Discord code is single-use: StrictMode must not spend it twice
+    expect(api.count('GET', '/auth/discord/callback')).toBe(1);
+    expect(api.calls.find((c) => c.path.startsWith('/auth/discord/callback'))?.path).toContain('code=e2e-code');
+    expect(await page.evaluate(() => localStorage.getItem('pages.token'))).toBe(MOCK_TOKEN);
+  });
+
+  test('quem não está no servidor (403) vê "Ainda não é membro"', async ({ page, api }) => {
+    api.override(({ path }) => (path.startsWith('/auth/discord/callback') ? { status: 403, data: { error: 'not a guild member' } } : undefined));
+    await page.goto('/auth/callback?code=x&state=y');
+    await expect(page.getByRole('heading', { name: 'Ainda não é membro' })).toBeVisible();
+    await expect(page.getByText('servidor do AceleraDev no Discord')).toBeVisible();
+    expect(api.count('GET', '/auth/discord/callback')).toBe(1); // the 403 came from the API, counted
+    expect(await page.evaluate(() => localStorage.getItem('pages.token'))).toBeNull();
+  });
+
+  test('Discord fora do ar (502)', async ({ page, api }) => {
+    api.override(({ path }) => (path.startsWith('/auth/discord/callback') ? { status: 502, data: { error: 'discord error' } } : undefined));
+    await page.goto('/auth/callback?code=x&state=y');
+    await expect(page.getByText('Não deu para falar com o Discord. Tente de novo.')).toBeVisible();
+  });
+
+  test('login cancelado no Discord não chama a API', async ({ page, api }) => {
+    await page.goto('/auth/callback?error=access_denied');
+    await expect(page.getByText('O login foi cancelado ou expirou.')).toBeVisible();
+    expect(api.count('GET', '/auth/discord/callback')).toBe(0);
+  });
+
+  test('sessão expirada (401) limpa o token e volta para o login', async ({ page, api }) => {
+    await page.addInitScript((t) => localStorage.setItem('pages.token', t), 'token-velho');
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/login$/);
+    expect(api.calls.some((c) => c.status === 401)).toBe(true); // the guard acted on a real 401
+    expect(await page.evaluate(() => localStorage.getItem('pages.token'))).toBeNull();
+  });
+});

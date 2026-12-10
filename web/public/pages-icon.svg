@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="145 140 970 970" width="970" height="970"
+     role="img" aria-labelledby="title desc">
+  <title id="title">Pages — ícone</title>
+  <desc id="desc">Três páginas arredondadas em leque, nas cores rosa, violeta e branco, sobre fundo transparente.</desc>
+  <defs>
+    <linearGradient id="pink" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#FD36AB" />
+      <stop offset="1" stop-color="#F62EA9" />
+    </linearGradient>
+    <linearGradient id="purple" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#7735FF" />
+      <stop offset="1" stop-color="#5B4BFB" />
+    </linearGradient>
+    <linearGradient id="white" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#FFFFFF" />
+      <stop offset="1" stop-color="#F6F4FF" />
+    </linearGradient>
+  </defs>
+  <!-- Back sheet: pink, gently fanned upward -->
+  <path id="page-back" fill="url(#pink)" d="
+    M 291,526
+    C 301,498 340,463 397,423
+    L 759,210
+    C 826,169 895,194 895,287
+    L 895,315
+    C 957,298 1020,348 1020,420
+    L 1020,690
+    C 1020,762 977,799 904,826
+    L 668,911
+    C 568,938 414,756 291,526
+    Z"/>
+  <!-- Middle sheet: purple, a separate readable leaf -->
+  <path id="page-middle" fill="url(#purple)" d="
+    M 291,527
+    C 342,479 430,451 528,412
+    L 733,341
+    C 833,308 914,352 914,451
+    L 914,692
+    C 914,777 872,834 793,857
+    L 607,913
+    C 508,938 377,744 291,527
+    Z"/>
+  <!-- Front sheet: open page with a soft turn at the lower-left corner -->
+  <path id="page-front" fill="url(#white)" d="
+    M 306,515
+    L 662,452
+    C 745,435 807,486 807,566
+    L 807,775
+    C 807,856 774,899 690,917
+    L 483,952
+    C 416,964 384,982 352,1011
+    C 331,1029 315,1058 286,1055
+    C 255,1053 237,1021 237,977
+    L 237,625
+    C 237,573 250,542 306,515
+    Z"/>
+</svg>
