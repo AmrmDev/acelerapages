@@ -3,4 +3,4 @@ export { useMe, useUserProfile, useUpdateMe } from './hooks';
 export { UserName } from './components/UserName';
 export { AuthorStreak } from './components/AuthorStreak';
 export { CurrentlyReading } from './components/CurrentlyReading';
-export { ProfilePage } from './pages/ProfilePage';
+// Pages are not exported here: the router lazy-loads each one from its file (code splitting).

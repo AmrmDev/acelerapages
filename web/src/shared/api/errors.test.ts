@@ -9,6 +9,8 @@ describe('errorMessage', () => {
     [403, 'O Pages é só para quem está no servidor do AceleraDev no Discord.'],
     [404, 'Não encontramos o que você procurou.'],
     [409, 'Você já votou esta semana.'],
+    [413, 'Esse texto ficou grande demais. Encurte e tente de novo.'],
+    [429, 'Muitas ações em pouco tempo. Espere alguns segundos e tente de novo.'],
     [502, 'Não deu para falar com o Discord. Tente de novo.'],
     [500, 'Algo deu errado do nosso lado.'],
   ])('status %i → %s', (status, text) => {

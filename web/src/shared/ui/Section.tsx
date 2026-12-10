@@ -28,7 +28,10 @@ export function SectionHeader({ title, hint, to, action, className }: { title: s
 /** Coloured stat tile: icon bubble, big number, label (contrast in tones.ts). */
 export function StatTile({ icon, value, label, tone = 'blue' }: { icon: ReactNode; value: ReactNode; label: string; tone?: SolidTone }) {
   return (
-    <HoverCard className={cn('flex items-center gap-3 rounded-3xl p-3.5 shadow-card', solidTones[tone])}>
+    // Narrow tile (3 in a row on a phone): icon on top and the label may wrap,
+    // instead of truncating "sugestões" to "s.". Wide tile: icon beside it.
+    <HoverCard className={cn('@container rounded-3xl shadow-card', solidTones[tone])}>
+      <span className="flex flex-col items-start gap-2 p-3.5 @[9.5rem]:flex-row @[9.5rem]:items-center @[9.5rem]:gap-3">
       <motion.span
         variants={{ rest: { rotate: 0, scale: 1 }, hover: { rotate: [0, -12, 10, 0], scale: 1.12 } }}
         transition={{ duration: 0.5 }}
@@ -38,7 +41,8 @@ export function StatTile({ icon, value, label, tone = 'blue' }: { icon: ReactNod
       </motion.span>
       <span className="relative flex min-w-0 flex-col leading-tight">
         <span className="text-xl font-bold tabular-nums tracking-tight">{value}</span>
-        <span className="truncate text-[12px] font-medium">{label}</span>
+        <span className="text-[12px] font-medium [overflow-wrap:anywhere] @[9.5rem]:truncate">{label}</span>
+      </span>
       </span>
     </HoverCard>
   );

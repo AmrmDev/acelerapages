@@ -25,6 +25,7 @@ import { BookCover, useBookOfTheWeek, useSuggestions } from '@/modules/books';
 import { useRecentPosts } from '@/modules/feed';
 import { UserName } from '@/modules/profile';
 import { memberActivity, pendingRoutes, weekChecklist, weekStats } from '../model/rules';
+import { plural } from '@/shared/lib/plural';
 
 const NEEDS_API = 'A API ainda não tem essa rota. Veja "Depende do backend" no fim da página.';
 
@@ -62,10 +63,10 @@ export function AdminPage() {
       {error && <ErrorNote>{errorMessage(error)}</ErrorNote>}
 
       <section className="grid grid-cols-2 gap-3 2xl:grid-cols-4">
-        <StatTile icon={<IconSparkles size={18} />} value={stats.suggestions} label="sugestões" tone="blue" />
-        <StatTile icon={<IconCheck size={18} />} value={stats.votes} label="votos" tone="mint" />
-        <StatTile icon={<IconBook size={18} />} value={stats.postsThisWeek} label="posts na semana" tone="yellow" />
-        <StatTile icon={<IconUser size={18} />} value={stats.activeMembers} label="pessoas ativas" tone="violet" />
+        <StatTile icon={<IconSparkles size={18} />} value={stats.suggestions} label={plural(stats.suggestions, 'sugestão', 'sugestões')} tone="blue" />
+        <StatTile icon={<IconCheck size={18} />} value={stats.votes} label={plural(stats.votes, 'voto', 'votos')} tone="mint" />
+        <StatTile icon={<IconBook size={18} />} value={stats.postsThisWeek} label={plural(stats.postsThisWeek, 'post na semana', 'posts na semana')} tone="yellow" />
+        <StatTile icon={<IconUser size={18} />} value={stats.activeMembers} label={plural(stats.activeMembers, 'pessoa ativa', 'pessoas ativas')} tone="violet" />
       </section>
 
       <div className="grid gap-6 xl:grid-cols-2">

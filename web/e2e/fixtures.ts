@@ -20,6 +20,20 @@ export const test = base.extend<{ api: FakeApi; loggedIn: void }>({
     const calls: Call[] = [];
     let override: Override | undefined;
 
+    // Open Library (covers + suggestions) is outside the app: tests never
+    // reach the internet. Search answers only the fixture book "O Alienista"
+    // (for the suggestion test); cover lookups find nothing, so covers stay
+    // the generated ones and screenshots are stable.
+    await page.route(/^https:\/\/(covers\.)?openlibrary\.org\//, (route) => {
+      const u = new URL(route.request().url());
+      if (u.hostname === 'covers.openlibrary.org') return route.fulfill({ status: 404, body: '' });
+      const q = (u.searchParams.get('q') ?? '').toLowerCase();
+      const docs = q.includes('alien')
+        ? [{ key: '/works/OL1W', title: 'O Alienista', author_name: ['Machado de Assis'], cover_i: 101, first_publish_year: 1882 }]
+        : [];
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ docs }) });
+    });
+
     // Match the PATH prefix, not a substring: Vite serves app modules such as
     // /src/shared/api/client.ts, and a '**/api/**' glob would swallow them.
     await page.route((u) => u.pathname.startsWith('/api/'), async (route) => {

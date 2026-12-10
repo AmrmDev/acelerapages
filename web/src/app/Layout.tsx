@@ -5,7 +5,7 @@ import { USE_MOCKS } from '@/shared/api/client';
 import { cn } from '@/shared/lib/cn';
 import { page, spring } from '@/shared/motion/presets';
 import { isoWeek, localWeekday, weekLabel } from '@/shared/lib/time';
-import { Avatar, Button, IconBook, IconHome, IconLogout, IconShield, IconMoon, IconSparkles, IconSun, IconUser, Logo } from '@/shared/ui';
+import { Avatar, Button, IconBook, IconHome, IconLogout, IconShield, IconMoon, IconSparkles, IconSun, IconUser, Logo, PoweredBy } from '@/shared/ui';
 import { startDiscordLogin, useAuth } from '@/modules/auth';
 import { BookOfTheWeekCard, TopSuggestions } from '@/modules/books';
 import { useMe } from '@/modules/profile';
@@ -194,6 +194,7 @@ export function Layout() {
           <StreakCard />
           {location.pathname !== '/' && <BookOfTheWeekCard />}
           {location.pathname !== '/livro-da-semana' && <TopSuggestions />}
+          <PoweredBy className="self-end" />
         </aside>
       )}
 

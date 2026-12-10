@@ -1,7 +1,13 @@
+import { useState } from 'react';
 import { cn } from '@/shared/lib/cn';
+import { useOpenLibraryCover } from '../hooks';
+import { coverImageUrl } from '../openLibrary';
+import { RealCover } from './RealCover';
 
-// Books rarely have cover_url (the API creates them from title + author),
-// so the default is a typographic cover generated from the title.
+// Books rarely have cover_url (the API creates them from title + author).
+// Order: cover_url from the API → real cover from Open Library → a
+// typographic cover generated from the title (always drawn underneath, so
+// nothing jumps while the real one loads or when there is none).
 const palettes = [
   ['#1d1b4b', '#7b5cff', '#f4f0ff'],
   ['#3b0d1a', '#ff3d77', '#ffe9ef'],
@@ -35,16 +41,23 @@ export function BookCover({
   author,
   coverUrl,
   size = 'md',
+  lookup = true,
   className,
 }: {
   title: string;
   author: string;
   coverUrl?: string;
   size?: keyof typeof sizes;
+  /** Search Open Library for the real cover. Off for made-up books (404 page). */
+  lookup?: boolean;
   className?: string;
 }) {
   const base = cn('relative shrink-0 overflow-hidden shadow-xl shadow-black/25', sizes[size], className);
-  if (coverUrl) return <img src={coverUrl} alt={`Capa de ${title}`} className={cn(base, 'object-cover p-0')} />;
+  const { data: olId } = useOpenLibraryCover(title, author, lookup && !coverUrl);
+  const [failed, setFailed] = useState<string | null>(null);
+  // M (~180px wide) is enough for every size and loads much faster than L.
+  const src = coverUrl || (olId ? coverImageUrl(olId, 'M') : '');
+  const showImg = !!src && failed !== src;
 
   const [bg, ink, paper] = coverPalette(title, author);
   return (
@@ -59,6 +72,7 @@ export function BookCover({
       {(size === 'md' || size === 'lg') && (
         <span className="relative text-[0.85em] font-medium uppercase tracking-wider opacity-80">{author}</span>
       )}
+      {showImg && <RealCover key={src} src={src} onFail={() => setFailed(src)} />}
     </div>
   );
 }

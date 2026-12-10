@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { coverImageUrl } from '../openLibrary';
 import { coverPalette } from './BookCover';
+import { RealCover } from './RealCover';
 
 /**
  * Live preview of the book being suggested: what you type in the form shows
@@ -8,7 +10,7 @@ import { coverPalette } from './BookCover';
  * settle after a short pause so they don't flicker on each keystroke.
  * Decorative (the form fields carry the information).
  */
-export function CoverPreview({ title, author }: { title: string; author: string }) {
+export function CoverPreview({ title, author, coverId }: { title: string; author: string; coverId?: number }) {
   const [settled, setSettled] = useState({ title, author });
   useEffect(() => {
     const t = setTimeout(() => setSettled({ title, author }), 450);
@@ -54,6 +56,9 @@ export function CoverPreview({ title, author }: { title: string; author: string 
         <p className="relative text-[11px] font-semibold uppercase tracking-[0.18em]" style={{ opacity: author.trim() ? 0.85 : 0.4 }}>
           {author.trim() || 'Autor'}
         </p>
+
+        {/* Picked from the Open Library suggestions: the real cover fades in on top. */}
+        {coverId ? <RealCover key={coverId} src={coverImageUrl(coverId, 'M')} onFail={() => undefined} /> : null}
       </motion.div>
     </motion.div>
   );

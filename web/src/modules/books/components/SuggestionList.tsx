@@ -13,11 +13,12 @@ import type { Suggestion } from '../model/types';
 import { BookCover } from './BookCover';
 
 /**
- * The API has no "did I vote?" route. The front remembers, per week and per
- * browser session, the vote it just made — or that a 409 told it about.
+ * The API has no "did I vote?" route. The front remembers, per week, in this
+ * browser (localStorage, so a new tab or a reload still knows), the vote it
+ * just made — or that a 409 told it about. Signing out forgets it.
  */
 const votedKey = (week: string) => `pages.voted.${week}`;
-const readVoted = (week: string) => sessionStorage.getItem(votedKey(week));
+const readVoted = (week: string) => localStorage.getItem(votedKey(week));
 
 /** This week's ballot. Rows re-rank themselves with a layout animation as votes come in. */
 export function SuggestionList() {
@@ -45,7 +46,7 @@ export function SuggestionList() {
   const total = suggestions.reduce((n, s) => n + s.vote_count, 0);
 
   const remember = (w: string, id: string) => {
-    sessionStorage.setItem(votedKey(w), id);
+    localStorage.setItem(votedKey(w), id);
     setVoted(id);
   };
 
@@ -80,7 +81,7 @@ export function SuggestionList() {
       </AnimatePresence>
 
       <LayoutGroup>
-        <motion.ol variants={list} initial="hidden" animate="show" className="flex flex-col gap-2">
+        <motion.ol variants={list} initial="hidden" animate="show" className="@container flex flex-col gap-2">
           {suggestions.map((s, i) => {
             const pct = total ? s.vote_count / total : 0;
             const leading = i === 0 && s.vote_count > 0;
@@ -91,7 +92,12 @@ export function SuggestionList() {
                 layout
                 variants={rise}
                 transition={spring}
-                className={cn('relative flex items-center gap-4 overflow-hidden rounded-3xl bg-surface p-3 pr-4', 'shadow-card', leading && 'bg-accent-soft shadow-pop')}
+                className={cn(
+                  // Narrow list (phone): votes and the button move to a row below the book.
+                  'relative flex flex-wrap items-center gap-x-4 gap-y-3 overflow-hidden rounded-3xl bg-surface p-3 pr-4 @lg:flex-nowrap',
+                  'shadow-card',
+                  leading && 'bg-accent-soft shadow-pop',
+                )}
               >
                 <motion.span
                   className="absolute inset-y-0 left-0 w-full origin-left bg-accent/10"
@@ -137,10 +143,10 @@ export function SuggestionList() {
                     )}
                   </AnimatePresence>
                 </div>
-                <div className="relative flex w-28 shrink-0 flex-col items-end gap-2">
-                  <span className="text-right leading-none">
+                <div className="relative flex w-full items-center justify-between gap-2 pl-9 @lg:w-28 @lg:shrink-0 @lg:flex-col @lg:items-end @lg:justify-start @lg:pl-0">
+                  <span className="flex items-baseline gap-1.5 leading-none @lg:block @lg:text-right">
                     <AnimatedNumber value={s.vote_count} className="text-2xl font-bold tabular-nums tracking-tight" />
-                    <span className="block text-[11px] text-muted">{s.vote_count === 1 ? 'voto' : 'votos'}</span>
+                    <span className="text-[11px] text-muted @lg:block">{s.vote_count === 1 ? 'voto' : 'votos'}</span>
                   </span>
                   <span className="relative">
                     <AnimatePresence mode="popLayout" initial={false}>

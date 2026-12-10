@@ -11,3 +11,4 @@ export { solidTones, softTones, softToneFor, type SolidTone } from './tones';
 export { Flame } from './Flame';
 export { LeaveGuard } from './LeaveGuard';
 export { PagesMark, PagesLoader } from './PagesMark';
+export { PoweredBy } from './PoweredBy';

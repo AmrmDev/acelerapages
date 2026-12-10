@@ -12,7 +12,7 @@ export function NotFoundPage() {
         animate={{ y: 0, rotate: [-25, 8, -4, 0], opacity: 1 }}
         transition={{ duration: 0.9, ease: 'easeOut' }}
       >
-        <BookCover title="Página 404" author="Autor desconhecido" size="md" />
+        <BookCover title="Página 404" author="Autor desconhecido" size="md" lookup={false} />
       </motion.div>
       <div>
         <h1 className="text-5xl font-bold tracking-tighter">Essa página não existe.</h1>

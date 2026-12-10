@@ -1,2 +1,2 @@
 export { AdminRoute } from './AdminRoute';
-export { AdminPage } from './pages/AdminPage';
+// Pages are not exported here: the router lazy-loads each one from its file (code splitting).

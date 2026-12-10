@@ -4,6 +4,7 @@ import { AnimatedNumber } from '@/shared/motion/AnimatedNumber';
 import { IconArrowUpRight } from '@/shared/ui';
 import { useBookOfTheWeek } from '../hooks';
 import { BookCover } from './BookCover';
+import { plural } from '@/shared/lib/plural';
 
 /** Compact card for the side rail. The whole card is the link. */
 export function BookOfTheWeekCard() {
@@ -31,7 +32,7 @@ export function BookOfTheWeekCard() {
               <p className="font-serif text-xl font-semibold italic leading-tight">{s.book.title}</p>
               <p className="text-[13px] text-muted">{s.book.author}</p>
               <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-[12px] font-semibold text-accent-text">
-                <AnimatedNumber value={data!.votes} /> votos · liderando
+                <AnimatedNumber value={data!.votes} /> {plural(data!.votes, 'voto', 'votos')} · liderando
               </p>
             </div>
           </div>
