@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://acelerapages.vercel.app">App ao vivo</a> ·
+  <a href="https://www.aclrpages.com">App ao vivo</a> ·
   <a href="https://api-production-b478b626.up.railway.app/health">API /health</a> ·
   <a href="https://github.com/AmrmDev/acelerapages">Repositório</a>
 </p>
@@ -195,7 +195,7 @@ Copie `.env.example` para `.env` e nunca commite o `.env` com segredos reais.
 | `JWT_SECRET` | Segredo do JWT — troque por um aleatório seu |
 | `DISCORD_CLIENT_ID` | App do Discord |
 | `DISCORD_CLIENT_SECRET` | App do Discord |
-| `DISCORD_REDIRECT_URI` | Callback do front, ex.: `http://localhost:5173/auth/callback` (produção: `https://acelerapages.vercel.app/auth/callback`) |
+| `DISCORD_REDIRECT_URI` | Callback do front, ex.: `http://localhost:5173/auth/callback` (produção: `https://www.aclrpages.com/auth/callback`) |
 | `DISCORD_GUILD_ID` | ID do servidor do AceleraDev |
 | `ADMIN_DISCORD_IDS` | IDs de Discord separados por vírgula — quem vira admin no login (pode ficar vazio) |
 | `PORT` | Porta da API (padrão `8080`; o Railway injeta) |
@@ -277,7 +277,7 @@ O backend e o Postgres ficam no Railway (plano Free) e o front na Vercel. O fron
    - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (rede privada, sem TLS);
    - `JWT_SECRET` — segredo aleatório seu;
    - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_GUILD_ID`;
-   - `DISCORD_REDIRECT_URI` = `https://acelerapages.vercel.app/auth/callback`;
+   - `DISCORD_REDIRECT_URI` = `https://www.aclrpages.com/auth/callback`;
    - `ADMIN_DISCORD_IDS` — ids separados por vírgula (pode ficar vazio);
    - `PORT` é injetado pelo Railway e já é lido pela API.
 4. Deploy. Confira `https://api-production-b478b626.up.railway.app/health`.
@@ -318,7 +318,7 @@ Para mudar o esquema, crie `migrations/002_<descricao>.sql` (nunca edite um arqu
 Não há cadastro por email/senha nem código de convite. O login é OAuth2 com o Discord, e só entra quem é membro do servidor do AceleraDev:
 
 1. Crie uma aplicação em https://discord.com/developers/applications (New Application → OAuth2).
-2. Em OAuth2 → Redirects, adicione a URL de callback do front — localmente `http://localhost:5173/auth/callback`; em produção, `https://acelerapages.vercel.app/auth/callback`. Ela precisa ser idêntica a `DISCORD_REDIRECT_URI`.
+2. Em OAuth2 → Redirects, adicione a URL de callback do front — localmente `http://localhost:5173/auth/callback`; em produção, `https://www.aclrpages.com/auth/callback`. Ela precisa ser idêntica a `DISCORD_REDIRECT_URI`.
 3. Copie o **Client ID** e o **Client Secret** para `DISCORD_CLIENT_ID` e `DISCORD_CLIENT_SECRET`.
 4. Pegue o **id do servidor** (Guild ID): no Discord, ative o Modo Desenvolvedor (Configurações → Avançado), clique com o botão direito no servidor do AceleraDev e copie o ID — é o `DISCORD_GUILD_ID`.
 5. Ative os escopos `identify` e `guilds` — o fluxo pede os dois; nenhum escopo privilegiado (bot, membros) é necessário, a aplicação não precisa ser um bot nem entrar no servidor.
@@ -348,4 +348,4 @@ O CI roda typecheck, Vitest e build do front — o Playwright (E2E) não roda no
 
 ## Status
 
-Ao vivo desde 10/12/2026: front em https://acelerapages.vercel.app e API em https://api-production-b478b626.up.railway.app (`/health` ok). Abertas: #3 (decidir os admins), #8 (variáveis de ambiente) e #13 (CSRF do login).
+Ao vivo desde 10/12/2026: front em https://www.aclrpages.com (também em https://acelerapages.vercel.app) e API em https://api-production-b478b626.up.railway.app (`/health` ok). Abertas: #3 (decidir os admins), #8 (variáveis de ambiente) e #13 (CSRF do login).
