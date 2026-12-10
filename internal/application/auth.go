@@ -107,13 +107,15 @@ func (s *AuthService) HandleCallback(ctx context.Context, code, state string) (*
 			return nil, "", err
 		}
 	} else {
-		// Sync the Discord profile on every login. The photo is only
-		// overwritten when the user never set a custom one, so a
-		// PATCH /me photo override is kept.
+		// Sync the Discord profile on every login. The photo follows
+		// Discord unless the user set a custom one: a PATCH /me photo
+		// override is kept. Before, a Discord photo saved on the first
+		// login was never refreshed, so changing it on Discord left a
+		// dead link behind.
 		user.Name = discordUser.DisplayName()
 		user.DiscordUsername = discordUser.Username
 		user.AvatarHash = discordUser.Avatar
-		if user.PhotoURL == "" {
+		if user.PhotoURL == "" || isDiscordAvatar(user.PhotoURL, user.DiscordID) {
 			user.PhotoURL = discordUser.AvatarURL()
 		}
 		// Promote configured admins on login. Never demotes: removing
@@ -196,4 +198,12 @@ func (s *AuthService) validateState(state string) error {
 		return domain.ErrUnauthorized
 	}
 	return nil
+}
+
+// isDiscordAvatar reports whether url is a photo Discord serves for this
+// user (their own avatar or one of the default ones), as opposed to a
+// custom photo set via PATCH /me.
+func isDiscordAvatar(url, discordID string) bool {
+	return strings.HasPrefix(url, "https://cdn.discordapp.com/avatars/"+discordID+"/") ||
+		strings.HasPrefix(url, "https://cdn.discordapp.com/embed/avatars/")
 }

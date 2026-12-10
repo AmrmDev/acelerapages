@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -193,6 +194,40 @@ func TestHandleCallbackExistingUserFoundByDiscordID(t *testing.T) {
 	if user.PhotoURL != "https://example.com/custom.png" {
 		t.Fatalf("custom photo was overwritten: %q", user.PhotoURL)
 	}
+}
+
+func TestHandleCallbackDiscordPhotoFollowsDiscord(t *testing.T) {
+	cases := []struct{ name, saved, avatar, want string }{
+		{"changed avatar", "https://cdn.discordapp.com/avatars/555/oldhash.png", "newhash", "https://cdn.discordapp.com/avatars/555/newhash.png"},
+		{"default to custom avatar", "https://cdn.discordapp.com/embed/avatars/3.png", "newhash", "https://cdn.discordapp.com/avatars/555/newhash.png"},
+		{"removed avatar", "https://cdn.discordapp.com/avatars/555/oldhash.png", "", "https://cdn.discordapp.com/embed/avatars/" + defaultAvatarIndex("555") + ".png"},
+		{"custom photo kept", "https://example.com/me.png", "newhash", "https://example.com/me.png"},
+		{"another user's discord photo is custom", "https://cdn.discordapp.com/avatars/999/hash.png", "newhash", "https://cdn.discordapp.com/avatars/999/hash.png"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			existing := &domain.User{ID: "user-555", Name: "Amorim", DiscordID: "555", PhotoURL: c.saved, Role: domain.RoleMember}
+			users := &fakeUsers{byDiscord: map[string]*domain.User{"555": existing}}
+			discord := &fakeDiscord{
+				user:   &domain.DiscordUser{ID: "555", Username: "amorim", Avatar: c.avatar},
+				guilds: []string{"guild-aceleradev"},
+			}
+			svc := newTestAuth(users, discord)
+			user, _, err := svc.HandleCallback(context.Background(), "code", validState(t, svc))
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if user.PhotoURL != c.want {
+				t.Fatalf("photo: got %q, want %q", user.PhotoURL, c.want)
+			}
+		})
+	}
+}
+
+func defaultAvatarIndex(id string) string {
+	u := &domain.DiscordUser{ID: id}
+	url := u.AvatarURL()
+	return strings.TrimSuffix(strings.TrimPrefix(url, "https://cdn.discordapp.com/embed/avatars/"), ".png")
 }
 
 func TestHandleCallbackBadStateRejected(t *testing.T) {
