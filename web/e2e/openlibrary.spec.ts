@@ -50,14 +50,18 @@ test.describe('sugestões do Open Library em "Sugerir"', () => {
 });
 
 test.describe('capas reais', () => {
-  test('com capa no Open Library, a imagem real aparece por cima da gerada', async ({ page }) => {
+  test('com capa no Open Library, a imagem real aparece por cima da gerada, sem animação', async ({ page }) => {
     await page.route(/^https:\/\/openlibrary\.org\/search\.json\?.*title=/, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ docs: [{ key: '/w/1', cover_i: 555 }] }) }),
     );
     await page.route(/^https:\/\/covers\.openlibrary\.org\/b\/id\/555-/, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: IMG }));
     await page.goto('/livro-da-semana');
     const real = page.locator('img[src*="covers.openlibrary.org/b/id/555-"]').first();
-    await expect(real).toHaveCSS('opacity', '1'); // loaded and opened
+    await expect(real).toBeVisible();
+    // outside the Sugerir preview the cover is simply there: no book-opening animation
+    // (the reveal hinges the cover on its spine; a plain cover has no hinge)
+    expect(await real.evaluate((el) => (el as HTMLElement).style.transformOrigin)).toBe('');
+    await expect(real).toHaveCSS('opacity', '1');
     // the generated cover stays underneath, with the accessible name
     await expect(page.getByRole('img', { name: 'Capa de Dom Casmurro' }).first()).toBeVisible();
   });
