@@ -17,7 +17,7 @@
 
 ## Criadores
 
-**Pedro Amorim**, **Lucas Marujo** e **Will** ([willradoux](https://github.com/willradoux)), em conjunto com **Pctheonee** (Guilherme Pessoa, criador do AceleraDev).
+**Pedro Amorim**, **Lucas Marujo** e **Willian Figueiredo**, em conjunto com **Pctheonee** (Guilherme Pessoa, criador do AceleraDev).
 
 ## Visão
 
