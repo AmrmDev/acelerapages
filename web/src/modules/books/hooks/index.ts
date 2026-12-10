@@ -100,7 +100,14 @@ export function useBookAutocomplete(id: string, title: string, onPick: (b: OpenL
     setActive(-1);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (!listOpen || results.length === 0) return;
+    if (!listOpen) return;
+    // Esc closes even while the search is still loading (no results yet).
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setOpen(false);
+      return;
+    }
+    if (results.length === 0) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       const d = e.key === 'ArrowDown' ? 1 : -1;
@@ -108,9 +115,6 @@ export function useBookAutocomplete(id: string, title: string, onPick: (b: OpenL
     } else if (e.key === 'Enter' && active >= 0) {
       e.preventDefault();
       pick(results[active]);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      setOpen(false);
     }
   };
   return {

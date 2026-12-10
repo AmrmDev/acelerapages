@@ -65,6 +65,9 @@ test.describe('redes sociais', () => {
     await page.reload();
     await expect(page.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/in/rafa-lima');
     await expect(page.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/rafalima');
+    // each network in its brand colors: Instagram's gradient, LinkedIn's blue
+    await expect(page.getByRole('link', { name: 'Instagram' })).toHaveCSS('background-image', /linear-gradient/);
+    await expect(page.getByRole('link', { name: 'LinkedIn' })).toHaveCSS('background-color', 'rgb(10, 102, 194)');
   });
 
   test('link de outro site é barrado: nenhum PATCH', async ({ page, api }) => {
