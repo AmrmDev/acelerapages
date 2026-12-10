@@ -8,7 +8,8 @@ import (
 )
 
 // NewServer wires all routes. Public routes: health, auth, book of the
-// week. Everything else requires a Bearer token.
+// week. Everything else requires a Bearer token. Every request goes
+// through RateLimit (body size cap and per-person request budget).
 func NewServer(h *Handler, tokens application.TokenIssuer) http.Handler {
 	mux := http.NewServeMux()
 
@@ -32,5 +33,5 @@ func NewServer(h *Handler, tokens application.TokenIssuer) http.Handler {
 	mux.Handle("POST /votes", requireAuth(tokens, h.Vote))
 	mux.Handle("GET /streak/me", requireAuth(tokens, h.GetMyStreak))
 
-	return mux
+	return RateLimit(DefaultLimits, tokens, nil)(mux)
 }
