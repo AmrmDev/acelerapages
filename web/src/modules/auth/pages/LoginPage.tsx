@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { motion, useMotionValue, useMotionValueEvent, useScroll, useSpring, useTransform, type MotionValue } from 'motion/react';
-import { Navigate } from 'react-router';
+import { Navigate, useLocation } from 'react-router';
 import { USE_MOCKS } from '@/shared/api/client';
 import { isoWeek, localWeekday, weekLabel } from '@/shared/lib/time';
 import { AnimatedNumber } from '@/shared/motion/AnimatedNumber';
@@ -70,10 +70,11 @@ function DiscordIcon({ className = 'size-5' }: { className?: string }) {
 
 /** White pill, the page's one loud button. */
 function LoginButton({ size = 'lg', label = 'Entrar com Discord', className }: { size?: 'sm' | 'lg'; label?: string; className?: string }) {
+  const from = (useLocation().state as { from?: string } | null)?.from;
   return (
     <motion.button
       type="button"
-      onClick={startDiscordLogin}
+      onClick={() => startDiscordLogin(from)}
       whileHover={{ y: -2, boxShadow: '0 14px 32px -8px rgb(93 107 255 / 0.55)' }}
       whileTap={{ scale: 0.97 }}
       className={`inline-flex items-center gap-2 rounded-full bg-white font-semibold text-[#141416] shadow-[0_8px_20px_-8px_rgb(0_0_0/0.6)] ${size === 'sm' ? 'h-9 px-4 text-[13px]' : 'h-14 px-7 text-[16px]'} ${className ?? ''}`}

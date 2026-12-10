@@ -167,7 +167,7 @@ export function Layout() {
               </motion.button>
             </div>
           ) : (
-            !isAuthenticated && <Button onClick={startDiscordLogin}>Entrar com Discord</Button>
+            !isAuthenticated && <Button onClick={() => startDiscordLogin(location.pathname)}>Entrar com Discord</Button>
           )}
         </div>
       </aside>
