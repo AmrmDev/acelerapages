@@ -10,6 +10,11 @@ services:
       - "5432:5432"
     volumes:
       - acelerapages-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U acelerapages -d acelerapages"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
 
 volumes:
   acelerapages-data:

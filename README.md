@@ -42,20 +42,45 @@ docs/               # discovery e decisões
 
 ## Rodando local
 
+Pré-requisitos: Docker (com Compose), Go 1.25 e Node.js/npm.
+
 ```bash
-docker compose up -d   # Postgres local
+# 1. Postgres 16 local (porta 5432). Aguarde ficar "healthy":
+docker compose up -d
+docker compose ps
 
-# Configuração (nunca commite segredos)
-export DATABASE_URL="postgres://acelerapages:acelerapages@localhost:5432/acelerapages?sslmode=disable"
-export JWT_SECRET="troque-por-um-segredo-forte"
-export DISCORD_CLIENT_ID="..."
-export DISCORD_CLIENT_SECRET="..."
-export DISCORD_REDIRECT_URI="http://localhost:8080/auth/discord/callback"
-export DISCORD_GUILD_ID="..."   # id do servidor do AceleraDev no Discord
+# 2. Configuração local. O .env.example já traz os valores do Postgres
+#    do compose e placeholders de dev; troque o JWT_SECRET e, para o
+#    login funcionar, preencha as credenciais reais do Discord (seção
+#    abaixo). Nunca commite o .env.
+cp .env.example .env
+set -a; . ./.env; set +a
 
-go run ./cmd/migrate  # aplica o schema
-go run ./cmd/api       # API com /health na porta 8080
+# 3. Aplica o schema (só precisa do DATABASE_URL):
+go run ./cmd/migrate
+
+# 4. API na porta 8080 (deixe rodando neste terminal):
+go run ./cmd/api
 ```
+
+Em outro terminal, suba o front:
+
+```bash
+cd web
+npm install
+npm run dev   # http://localhost:5173, com proxy /api -> API na 8080
+```
+
+Confira se subiu:
+
+```bash
+curl http://localhost:8080/health        # {"service":"acelerapages","status":"ok"}
+curl http://localhost:5173/api/health    # mesmo retorno, via proxy do Vite
+```
+
+E abra http://localhost:5173 no navegador. Com os placeholders do
+`.env.example` a API e o front sobem e o `/health` responde, mas o login
+com Discord só funciona com as credenciais reais preenchidas no `.env`.
 
 ## Login com Discord
 
@@ -64,8 +89,9 @@ com o Discord, e só entra quem é membro do servidor do AceleraDev:
 
 1. Crie uma aplicação em https://discord.com/developers/applications
    (New Application → OAuth2).
-2. Em OAuth2 → Redirects, adicione a URL de callback — em produção, a
-   URL pública da API, ex.: `https://api.acelerapages.com/auth/discord/callback`.
+2. Em OAuth2 → Redirects, adicione a URL de callback do front —
+   localmente `http://localhost:5173/auth/callback`; em produção, a URL
+   pública do front, ex.: `https://acelerapages.com/auth/callback`.
    Ela precisa ser idêntica a `DISCORD_REDIRECT_URI`.
 3. Copie o **Client ID** e o **Client Secret** para `DISCORD_CLIENT_ID` e
    `DISCORD_CLIENT_SECRET`.
@@ -77,7 +103,8 @@ com o Discord, e só entra quem é membro do servidor do AceleraDev:
    precisa ser um bot nem entrar no servidor.
 
 Fluxo: `GET /auth/discord/login` redireciona para o Discord → o usuário
-autoriza → o Discord redireciona para `/auth/discord/callback?code=...`
+autoriza → o Discord redireciona para a rota `/auth/callback?code=...`
+do front, que chama `GET /auth/discord/callback` na API
 → a API troca o código por um token, confere se o usuário está no
 servidor do AceleraDev (quem não é membro recebe 403) e cria ou encontra
 o usuário pelo id do Discord, com nome e foto vindos do perfil. A sessão

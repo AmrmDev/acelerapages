@@ -19,17 +19,16 @@ import (
 )
 
 func main() {
-	cfg, err := infrastructure.LoadConfig()
-	if err != nil {
-		log.Fatalf("config: %v", err)
-	}
+	// Migrate only needs the database: do not require JWT_SECRET or the
+	// Discord settings, which are API-only configuration.
+	databaseURL := infrastructure.DatabaseURL()
 	dir := os.Getenv("MIGRATIONS_DIR")
 	if dir == "" {
 		dir = "migrations"
 	}
 
 	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	pool, err := pgxpool.New(ctx, databaseURL)
 	if err != nil {
 		log.Fatalf("database: %v", err)
 	}
