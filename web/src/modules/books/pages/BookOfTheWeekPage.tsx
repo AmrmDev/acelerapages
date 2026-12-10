@@ -108,7 +108,7 @@ export function BookOfTheWeekPage() {
         ) : (
           <div className="flex flex-col items-start gap-3 rounded-3xl bg-surface p-5 shadow-card sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted">Entre com o Discord do AceleraDev para ver as sugestões e votar.</p>
-            <Button onClick={startDiscordLogin}>Entrar com Discord</Button>
+            <Button onClick={() => startDiscordLogin('/livro-da-semana')}>Entrar com Discord</Button>
           </div>
         )}
       </section>
