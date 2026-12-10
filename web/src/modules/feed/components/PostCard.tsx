@@ -19,8 +19,9 @@ export interface PinAction {
 
 /**
  * One feed entry. Clean layout: who + what on one line, the text, and the
- * book as a quiet footer. The API sends the author's name but no photo,
- * so `photo` is only known for the signed-in user.
+ * book below it. The API sends the author's name but no photo: `photo`
+ * is passed where it is known, otherwise AuthorAvatar reads the profile.
+ * Pinning (own "lendo agora" posts) lives in the card's own footer.
  */
 export function PostCard({ post, photo, pin }: { post: Post; photo?: string; pin?: PinAction }) {
   const progress =
@@ -50,18 +51,27 @@ export function PostCard({ post, photo, pin }: { post: Post; photo?: string; pin
         <p className="mt-1.5 whitespace-pre-line text-[15px] leading-relaxed">{post.text}</p>
 
         <div className="mt-3 flex items-center gap-3">
-          <motion.span whileHover={{ rotate: -6, y: -2 }} className="block">
+          <motion.span whileHover={{ rotate: -6, y: -2 }} className="block shrink-0">
             <BookCover title={post.book_title} author={post.book_author} size="xs" />
           </motion.span>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="truncate font-serif text-[15px] font-semibold italic leading-tight">{post.book_title}</p>
-            <p className="flex items-center gap-2 truncate text-[12px] text-muted">
-              {post.book_author}
+            <p className="flex items-center gap-2 text-[12px] text-muted">
+              <span className="truncate">{post.book_author}</span>
               {post.type === 'review' && <RatingStars value={post.rating} size={12} />}
-              {progress && <span className="rounded-full bg-accent-soft px-2 py-px font-medium text-accent-text">{progress}</span>}
             </p>
+            {/* own line, never clipped: a long chapter name wraps */}
+            {progress && (
+              <p className="mt-1 w-fit max-w-full rounded-xl bg-accent-soft px-2 py-px text-[12px] font-medium leading-snug text-accent-text [overflow-wrap:anywhere]">
+                {progress}
+              </p>
+            )}
           </div>
-          {pin && (
+        </div>
+
+        {/* the card's own footer: pinning never competes with the book for space */}
+        {pin && (
+          <footer className="mt-3 flex justify-end border-t border-line pt-2.5">
             <motion.button
               type="button"
               onClick={() => !(pin.pinned || pin.pending) && pin.onPin()}
@@ -73,15 +83,15 @@ export function PostCard({ post, photo, pin }: { post: Post; photo?: string; pin
               whileTap={pin.pinned ? { x: [0, -4, 4, -2, 0] } : { scale: 0.94 }}
               className={
                 pin.pinned
-                  ? 'ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-accent-soft px-2.5 text-[12px] font-medium text-accent-text'
-                  : 'ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium text-muted opacity-0 transition hover:bg-surface-2 hover:text-fg focus-visible:opacity-100 group-hover:opacity-100 max-sm:opacity-100'
+                  ? 'inline-flex h-7 items-center gap-1 rounded-full bg-accent-soft px-2.5 text-[12px] font-medium text-accent-text'
+                  : 'inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] font-medium text-muted transition hover:bg-surface-2 hover:text-fg'
               }
             >
               {pin.pinned ? <IconCheck size={12} /> : <IconBookmark size={13} />}
               {pin.pinned ? 'No seu perfil' : pin.pending ? 'Fixando…' : 'Fixar no perfil'}
             </motion.button>
-          )}
-        </div>
+          </footer>
+        )}
       </div>
     </motion.article>
   );
