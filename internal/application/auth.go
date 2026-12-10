@@ -18,6 +18,10 @@ import (
 // login and no invite code: anyone who is a member of the AceleraDev
 // Discord guild can sign in, and nobody else can.
 //
+// Admins are decided by the ADMIN_DISCORD_IDS list (issue #3): Discord
+// user ids on it are promoted to admin on login. The list never demotes:
+// removing an id leaves the role as it is.
+//
 // Flow: LoginURL redirects the browser to Discord; Discord redirects back
 // to /auth/discord/callback with a code; HandleCallback exchanges the
 // code, checks guild membership, finds or creates the user by Discord id
@@ -29,6 +33,8 @@ type AuthService struct {
 	StateSecret []byte // HMAC key for the OAuth state parameter; use the JWT secret.
 	Tokens      TokenIssuer
 	Now         func() time.Time // injectable clock; defaults to time.Now
+	// AdminDiscordIDs are the Discord user ids promoted to admin on login.
+	AdminDiscordIDs []string
 }
 
 func (s *AuthService) now() time.Time {
@@ -80,13 +86,17 @@ func (s *AuthService) HandleCallback(ctx context.Context, code, state string) (*
 		if !errors.Is(err, domain.ErrUserNotFound) {
 			return nil, "", err
 		}
+		role := domain.RoleMember
+		if s.isAdmin(discordUser.ID) {
+			role = domain.RoleAdmin
+		}
 		user = &domain.User{
 			Name:            discordUser.DisplayName(),
 			DiscordID:       discordUser.ID,
 			DiscordUsername: discordUser.Username,
 			AvatarHash:      discordUser.Avatar,
 			PhotoURL:        discordUser.AvatarURL(),
-			Role:            domain.RoleMember,
+			Role:            role,
 			CreatedAt:       s.now(),
 			UpdatedAt:       s.now(),
 		}
@@ -106,6 +116,11 @@ func (s *AuthService) HandleCallback(ctx context.Context, code, state string) (*
 		if user.PhotoURL == "" {
 			user.PhotoURL = discordUser.AvatarURL()
 		}
+		// Promote configured admins on login. Never demotes: removing
+		// an id from ADMIN_DISCORD_IDS leaves the role as it is.
+		if s.isAdmin(user.DiscordID) {
+			user.Role = domain.RoleAdmin
+		}
 		user.UpdatedAt = s.now()
 		if err := user.Validate(); err != nil {
 			return nil, "", err
@@ -119,6 +134,16 @@ func (s *AuthService) HandleCallback(ctx context.Context, code, state string) (*
 		return nil, "", err
 	}
 	return user, token, nil
+}
+
+// isAdmin reports whether discordID is in the configured admin list.
+func (s *AuthService) isAdmin(discordID string) bool {
+	for _, id := range s.AdminDiscordIDs {
+		if id == discordID {
+			return true
+		}
+	}
+	return false
 }
 
 // isGuildMember reports whether guildID is in the user's guild list.

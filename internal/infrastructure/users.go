@@ -50,9 +50,9 @@ func (r *PostgresUsers) Create(ctx context.Context, u *domain.User) error {
 func (r *PostgresUsers) Update(ctx context.Context, u *domain.User) error {
 	cmd, err := r.Pool.Exec(ctx, `
 		UPDATE users SET name=$2, bio=$3, photo_url=$4,
-			currently_reading_book_id=$5, updated_at=$6
+			currently_reading_book_id=$5, role=$6, updated_at=$7
 		WHERE id=$1`,
-		u.ID, u.Name, u.Bio, u.PhotoURL, u.CurrentlyReadingBookID, u.UpdatedAt)
+		u.ID, u.Name, u.Bio, u.PhotoURL, u.CurrentlyReadingBookID, string(u.Role), u.UpdatedAt)
 	if err != nil {
 		return err
 	}

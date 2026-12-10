@@ -47,11 +47,12 @@ func main() {
 
 	handler := &httptransport.Handler{
 		Auth: &application.AuthService{
-			Users:       users,
-			Discord:     discord,
-			GuildID:     discordCfg.GuildID,
-			StateSecret: []byte(cfg.JWTSecret),
-			Tokens:      tokens,
+			Users:           users,
+			Discord:         discord,
+			GuildID:         discordCfg.GuildID,
+			StateSecret:     []byte(cfg.JWTSecret),
+			Tokens:          tokens,
+			AdminDiscordIDs: discordCfg.AdminDiscordIDs,
 		},
 		Profiles: &application.ProfileService{Users: users, Posts: posts, Activities: activities},
 		Posts:    &application.PostService{Posts: posts, Books: books, Activities: activities},

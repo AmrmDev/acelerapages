@@ -216,6 +216,65 @@ func TestHandleCallbackDiscordFailure(t *testing.T) {
 	}
 }
 
+func TestHandleCallbackAdminListCreatesAdmin(t *testing.T) {
+	users := &fakeUsers{byDiscord: map[string]*domain.User{}}
+	discord := &fakeDiscord{
+		user:   &domain.DiscordUser{ID: "555", Username: "admin", GlobalName: "Admin"},
+		guilds: []string{"guild-aceleradev"},
+	}
+	svc := newTestAuth(users, discord)
+	svc.AdminDiscordIDs = []string{"555", "666"}
+	user, _, err := svc.HandleCallback(context.Background(), "code", validState(t, svc))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if user.Role != domain.RoleAdmin {
+		t.Fatalf("expected admin role for listed id, got %q", user.Role)
+	}
+}
+
+func TestHandleCallbackAdminListPromotesExistingMember(t *testing.T) {
+	existing := &domain.User{
+		ID: "user-777", Name: "Member", DiscordID: "777",
+		DiscordUsername: "member", Role: domain.RoleMember,
+	}
+	users := &fakeUsers{byDiscord: map[string]*domain.User{"777": existing}}
+	discord := &fakeDiscord{
+		user:   &domain.DiscordUser{ID: "777", Username: "member", GlobalName: "Member"},
+		guilds: []string{"guild-aceleradev"},
+	}
+	svc := newTestAuth(users, discord)
+	svc.AdminDiscordIDs = []string{"777"}
+	user, _, err := svc.HandleCallback(context.Background(), "code", validState(t, svc))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if user.Role != domain.RoleAdmin {
+		t.Fatalf("expected listed member to be promoted, got %q", user.Role)
+	}
+}
+
+func TestHandleCallbackAdminListDoesNotDemote(t *testing.T) {
+	existing := &domain.User{
+		ID: "user-888", Name: "Admin", DiscordID: "888",
+		DiscordUsername: "admin", Role: domain.RoleAdmin,
+	}
+	users := &fakeUsers{byDiscord: map[string]*domain.User{"888": existing}}
+	discord := &fakeDiscord{
+		user:   &domain.DiscordUser{ID: "888", Username: "admin", GlobalName: "Admin"},
+		guilds: []string{"guild-aceleradev"},
+	}
+	svc := newTestAuth(users, discord)
+	svc.AdminDiscordIDs = []string{"999"} // 888 was removed from the list
+	user, _, err := svc.HandleCallback(context.Background(), "code", validState(t, svc))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if user.Role != domain.RoleAdmin {
+		t.Fatalf("expected admin to stay admin after removal from the list, got %q", user.Role)
+	}
+}
+
 func TestIsGuildMember(t *testing.T) {
 	if !isGuildMember([]string{"a", "guild-aceleradev", "b"}, "guild-aceleradev") {
 		t.Fatal("expected member")
