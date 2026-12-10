@@ -5,6 +5,7 @@ import { Tilt } from '@/shared/motion/Tilt';
 import { Button, IconBook, IconSparkles } from '@/shared/ui';
 import { useBookOfTheWeek, useSuggestions } from '../hooks';
 import { BookCover } from './BookCover';
+import { plural } from '@/shared/lib/plural';
 
 /**
  * Feed hero: the book of the week (most voted of the current week, live)
@@ -47,10 +48,10 @@ export function WeekBanner() {
 
           <div className="mt-5 flex flex-wrap gap-2 text-[13px] font-medium">
             <span className="rounded-full bg-black/15 px-3 py-1.5">
-              <AnimatedNumber value={suggestions?.length ?? 0} /> sugestões
+              <AnimatedNumber value={suggestions?.length ?? 0} /> {plural(suggestions?.length ?? 0, 'sugestão', 'sugestões')}
             </span>
             <span className="rounded-full bg-black/15 px-3 py-1.5">
-              <AnimatedNumber value={totalVotes} /> votos na semana
+              <AnimatedNumber value={totalVotes} /> {plural(totalVotes, 'voto', 'votos')} na semana
             </span>
             {s && (
               <span className="rounded-full bg-white px-3 py-1.5 text-accent-text">

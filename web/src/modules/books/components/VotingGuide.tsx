@@ -4,6 +4,7 @@ import { AnimatedNumber } from '@/shared/motion/AnimatedNumber';
 import { list, rise } from '@/shared/motion/presets';
 import { IconBook, IconCheck, IconFlame, IconSparkles, StatTile, Timeline } from '@/shared/ui';
 import { useSuggestions } from '../hooks';
+import { plural } from '@/shared/lib/plural';
 
 const steps = [
   { icon: IconSparkles, title: 'Sugira', text: 'Qualquer membro sugere um livro, a qualquer momento. Cada livro entra uma vez por semana.' },
@@ -22,10 +23,10 @@ export function VotingGuide() {
     <div className="flex flex-col gap-4">
       <motion.div variants={list} initial="hidden" animate="show" className="grid grid-cols-3 gap-3">
         <motion.div variants={rise}>
-          <StatTile icon={<IconSparkles size={18} />} value={<AnimatedNumber value={suggestions?.length ?? 0} />} label="sugestões" />
+          <StatTile icon={<IconSparkles size={18} />} value={<AnimatedNumber value={suggestions?.length ?? 0} />} label={plural(suggestions?.length ?? 0, 'sugestão', 'sugestões')} />
         </motion.div>
         <motion.div variants={rise}>
-          <StatTile icon={<IconCheck size={18} />} value={<AnimatedNumber value={total} />} label="votos" tone="mint" />
+          <StatTile icon={<IconCheck size={18} />} value={<AnimatedNumber value={total} />} label={plural(total, 'voto', 'votos')} tone="mint" />
         </motion.div>
         <motion.div variants={rise}>
           <StatTile
