@@ -13,11 +13,22 @@ type Config struct {
 	Port        string
 }
 
+// defaultDatabaseURL matches docker-compose.yml for local development only.
+const defaultDatabaseURL = "postgres://acelerapages:acelerapages@localhost:5432/acelerapages?sslmode=disable"
+
+// DatabaseURL returns DATABASE_URL, falling back to the local
+// docker-compose.yml default. Commands that only talk to the database
+// (cmd/migrate) use this so they do not require API secrets such as
+// JWT_SECRET or the Discord settings.
+func DatabaseURL() string {
+	return envOr("DATABASE_URL", defaultDatabaseURL)
+}
+
 // LoadConfig reads the environment. Defaults match docker-compose.yml for
 // local development; JWT_SECRET has no default and must be set.
 func LoadConfig() (*Config, error) {
 	cfg := &Config{
-		DatabaseURL: envOr("DATABASE_URL", "postgres://acelerapages:acelerapages@localhost:5432/acelerapages?sslmode=disable"),
+		DatabaseURL: DatabaseURL(),
 		JWTSecret:   os.Getenv("JWT_SECRET"),
 		Port:        envOr("PORT", "8080"),
 	}
