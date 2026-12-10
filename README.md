@@ -145,9 +145,10 @@ então a API não precisa de CORS — o mesmo desenho do proxy do Vite.
 
 1. Import do mesmo repositório, Root Directory `web`, framework Vite
    (`npm run build`, saída `dist`).
-2. Troque o destino em `web/vercel.json` pelo domínio da API no Railway.
-   O rewrite mantém o front chamando `/api` na própria origem (sem CORS) e
-   serve o `index.html` nas rotas do React.
+2. `web/vercel.json` já aponta para o domínio do serviço `api` no Railway
+   (`https://api-production-b478b626.up.railway.app`). Se o domínio mudar,
+   atualize o destino aqui. O rewrite mantém o front chamando `/api` na
+   própria origem (sem CORS) e serve o `index.html` nas rotas do React.
 3. Nenhuma env de build é obrigatória (`VITE_USE_MOCKS` é só do `dev:mock`).
 
 ### CI/CD
