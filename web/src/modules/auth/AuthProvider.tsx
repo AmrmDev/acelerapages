@@ -25,6 +25,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(() => {
     tokenStore.clear();
+    // The remembered weekly vote belongs to this account, not to the browser.
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('pages.voted.'))
+      .forEach((k) => localStorage.removeItem(k));
     setToken(null);
     qc.clear();
   }, [qc]);
