@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"log"
+	"log/slog"
 	"net/http"
+	"os"
 	"os/signal"
 	"syscall"
 	"time"
@@ -60,9 +62,13 @@ func main() {
 		Streaks:  &application.StreakService{Activities: activities},
 	}
 
+	// Request logs go to stdout as JSON so the Railway dashboard can
+	// collect them; boot and shutdown logs keep using the standard log.
+	requestLogger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+
 	server := &http.Server{
 		Addr:         ":" + cfg.Port,
-		Handler:      httptransport.NewServer(handler, tokens),
+		Handler:      httptransport.NewServer(handler, tokens, requestLogger),
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
 	}
