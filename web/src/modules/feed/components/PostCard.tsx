@@ -7,6 +7,7 @@ import { BookCover } from '@/modules/books';
 import { AuthorAvatar, AuthorStreak } from '@/modules/profile';
 import type { Post } from '../model/types';
 import { RatingStars } from './RatingStars';
+import { PostInteractions } from './PostInteractions';
 
 const verb = { review: 'resenhou', reading: 'está lendo' };
 
@@ -22,8 +23,9 @@ export interface PinAction {
  * book below it. The API sends the author's name but no photo: `photo`
  * is passed where it is known, otherwise AuthorAvatar reads the profile.
  * Pinning (own "lendo agora" posts) lives in the card's own footer.
+ * Likes and comments live in PostInteractions, below the book.
  */
-export function PostCard({ post, photo, pin }: { post: Post; photo?: string; pin?: PinAction }) {
+export function PostCard({ post, photo, pin, meId, isAdmin }: { post: Post; photo?: string; pin?: PinAction; meId?: string; isAdmin?: boolean }) {
   const progress =
     post.type === 'reading' && [post.page && `p. ${post.page}`, post.chapter && `cap. ${post.chapter}`].filter(Boolean).join(' · ');
 
@@ -68,6 +70,8 @@ export function PostCard({ post, photo, pin }: { post: Post; photo?: string; pin
             )}
           </div>
         </div>
+
+        <PostInteractions post={post} meId={meId} isAdmin={isAdmin} />
 
         {/* the card's own footer: pinning never competes with the book for space */}
         {pin && (

@@ -165,7 +165,9 @@ func (h *Handler) ListFeed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	limit, offset := pagination(r)
-	posts, err := h.Posts.ListFeed(r.Context(), postType, limit, offset)
+	// The viewer id fills liked_by_me on each post.
+	userID, _ := userIDFromContext(r.Context())
+	posts, err := h.Posts.ListFeedForViewer(r.Context(), userID, postType, limit, offset)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -175,18 +177,21 @@ func (h *Handler) ListFeed(w http.ResponseWriter, r *http.Request) {
 
 func postResponse(p *domain.Post) map[string]any {
 	return map[string]any{
-		"id":          p.ID,
-		"user_id":     p.UserID,
-		"user_name":   p.UserName,
-		"book_id":     p.BookID,
-		"book_title":  p.BookTitle,
-		"book_author": p.BookAuthor,
-		"type":        string(p.Type),
-		"text":        p.Text,
-		"rating":      p.Rating,
-		"page":        p.Page,
-		"chapter":     p.Chapter,
-		"created_at":  p.CreatedAt,
+		"id":            p.ID,
+		"user_id":       p.UserID,
+		"user_name":     p.UserName,
+		"book_id":       p.BookID,
+		"book_title":    p.BookTitle,
+		"book_author":   p.BookAuthor,
+		"type":          string(p.Type),
+		"text":          p.Text,
+		"rating":        p.Rating,
+		"page":          p.Page,
+		"chapter":       p.Chapter,
+		"created_at":    p.CreatedAt,
+		"like_count":    p.LikeCount,
+		"comment_count": p.CommentCount,
+		"liked_by_me":   p.LikedByMe,
 	}
 }
 

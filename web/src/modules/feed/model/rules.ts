@@ -30,3 +30,14 @@ export const postFormSchema = z
   });
 
 export type PostFormValues = z.infer<typeof postFormSchema>;
+
+/**
+ * Client-side copy of domain/comment.go PostComment.Validate: a comment
+ * needs a non-blank body of at most 1000 characters. The API validates
+ * again (and rejects comments on unknown posts).
+ */
+export const commentSchema = z.object({
+  body: z.string().trim().min(1, 'Escreva alguma coisa.').max(1000, 'Máximo de 1000 caracteres.'),
+});
+
+export type CommentValues = z.infer<typeof commentSchema>;

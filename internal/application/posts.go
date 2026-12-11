@@ -10,10 +10,15 @@ import (
 
 // PostService creates posts and serves the feed. Creating a post also
 // records a reading activity for the day, which feeds the streak.
+// Comments and likes on posts live in post_interactions.go; the Users,
+// Comments and Likes ports exist for them.
 type PostService struct {
 	Posts      PostRepository
 	Books      BookRepository
 	Activities ActivityRepository
+	Users      UserRepository
+	Comments   CommentRepository
+	Likes      PostLikeRepository
 	Now        func() time.Time
 }
 

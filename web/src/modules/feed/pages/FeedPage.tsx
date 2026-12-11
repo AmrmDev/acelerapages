@@ -99,6 +99,8 @@ export function FeedPage() {
                 key={p.id}
                 post={p}
                 photo={p.user_id === meUser?.id ? meUser?.photo_url : undefined}
+                meId={meUser?.id}
+                isAdmin={meUser?.role === 'admin'}
                 pin={
                   meUser && p.user_id === meUser.id && p.type === 'reading'
                     ? {

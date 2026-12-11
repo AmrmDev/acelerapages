@@ -24,6 +24,8 @@ func writeError(w http.ResponseWriter, err error) {
 		status, msg = http.StatusBadRequest, "validation failed"
 	case errors.Is(err, domain.ErrUnauthorized):
 		status, msg = http.StatusUnauthorized, "unauthorized"
+	case errors.Is(err, domain.ErrForbidden):
+		status, msg = http.StatusForbidden, "forbidden"
 	case errors.Is(err, domain.ErrNotGuildMember):
 		status, msg = http.StatusForbidden, "not a member of the AceleraDev Discord server"
 	case errors.Is(err, domain.ErrDiscordAuth):
@@ -40,6 +42,8 @@ func writeError(w http.ResponseWriter, err error) {
 		status, msg = http.StatusNotFound, "suggestion not found"
 	case errors.Is(err, domain.ErrPostNotFound):
 		status, msg = http.StatusNotFound, "post not found"
+	case errors.Is(err, domain.ErrCommentNotFound):
+		status, msg = http.StatusNotFound, "comment not found"
 	}
 	writeJSON(w, status, map[string]string{"error": msg})
 }
