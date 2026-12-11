@@ -41,8 +41,10 @@ import { useAuth } from '../AuthProvider';
  * product (README / discovery); illustrations are marked as examples.
  */
 export function LoginPage() {
-  const { isAuthenticated } = useAuth();
-  if (isAuthenticated) return <Navigate to="/" replace />;
+  const { isAuthenticated, sessionKnown } = useAuth();
+  // While the session check is running, show the landing: a logged-in
+  // person is redirected as soon as the answer comes back.
+  if (sessionKnown && isAuthenticated) return <Navigate to="/" replace />;
 
   return (
     <main className="dark relative min-h-dvh overflow-x-clip bg-[#141416] text-white selection:bg-accent">

@@ -3,38 +3,54 @@ package infrastructure
 import (
 	"errors"
 	"os"
+	"strconv"
 	"strings"
 )
 
 // Config holds the runtime configuration, read from environment variables.
-// Secrets are never hardcoded: JWT_SECRET is required.
+// Secrets are never hardcoded: JWT_SECRET and DATABASE_URL are required,
+// and there is no default database password anywhere in the repo
+// (issue #44) — local setup generates one per developer (make setup).
 type Config struct {
 	DatabaseURL string
 	JWTSecret   string
 	Port        string
+	// CookieSecure sets the Secure flag on the session and OAuth-state
+	// cookies (issue #30). True by default; set COOKIE_SECURE=false only
+	// for plain-HTTP local development.
+	CookieSecure bool
 }
 
-// defaultDatabaseURL matches docker-compose.yml for local development only.
-const defaultDatabaseURL = "postgres://acelerapages:acelerapages@localhost:5432/acelerapages?sslmode=disable"
-
-// DatabaseURL returns DATABASE_URL, falling back to the local
-// docker-compose.yml default. Commands that only talk to the database
-// (cmd/migrate) use this so they do not require API secrets such as
-// JWT_SECRET or the Discord settings.
+// DatabaseURL returns DATABASE_URL. There is no fallback: a default
+// database URL would embed a known password (issue #44). Commands that
+// only talk to the database (cmd/migrate) read it directly and fail
+// when it is missing.
 func DatabaseURL() string {
-	return envOr("DATABASE_URL", defaultDatabaseURL)
+	return os.Getenv("DATABASE_URL")
 }
 
-// LoadConfig reads the environment. Defaults match docker-compose.yml for
-// local development; JWT_SECRET has no default and must be set.
+// LoadConfig reads the environment. JWT_SECRET and DATABASE_URL have no
+// defaults and must be set.
 func LoadConfig() (*Config, error) {
+	secure := true
+	if v := os.Getenv("COOKIE_SECURE"); v != "" {
+		var err error
+		secure, err = strconv.ParseBool(v)
+		if err != nil {
+			return nil, errors.New("COOKIE_SECURE must be true or false")
+		}
+	}
 	cfg := &Config{
-		DatabaseURL: DatabaseURL(),
-		JWTSecret:   os.Getenv("JWT_SECRET"),
-		Port:        envOr("PORT", "8080"),
+		DatabaseURL:  DatabaseURL(),
+		JWTSecret:    os.Getenv("JWT_SECRET"),
+		Port:         envOr("PORT", "8080"),
+		CookieSecure: secure,
 	}
 	if cfg.JWTSecret == "" {
 		return nil, errors.New("JWT_SECRET is required")
+	}
+	if cfg.DatabaseURL == "" {
+		return nil, errors.New("DATABASE_URL is required")
 	}
 	return cfg, nil
 }

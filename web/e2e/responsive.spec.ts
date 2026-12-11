@@ -1,3 +1,4 @@
+import { MOCK_SESSION_KEY } from '../src/shared/api/client';
 import { MOCK_TOKEN } from '../src/shared/api/mock';
 import { expect, test } from './fixtures';
 
@@ -57,7 +58,7 @@ for (const vp of viewports) {
     for (const s of screens) {
       test(`${s.name} não vaza para os lados`, async ({ page, api }) => {
         void api;
-        if (s.session) await page.addInitScript((t) => localStorage.setItem('pages.token', t), MOCK_TOKEN);
+        if (s.session) await page.addInitScript(([k, t]) => sessionStorage.setItem(k, t), [MOCK_SESSION_KEY, MOCK_TOKEN]);
         await page.goto(s.path);
         await expect(page.getByText(s.ready).first()).toBeVisible();
         await page.waitForTimeout(400); // entrance animations settle

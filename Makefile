@@ -41,9 +41,15 @@ setup: ## prepara a máquina do zero (pré-requisitos, .env, Postgres, migration
 	[ "$$ok" = 1 ] || { echo "Instale o que falta e rode 'make setup' de novo." >&2; exit 1; }; \
 	if [ -f .env ]; then \
 		echo "==> .env já existe, mantido como está"; \
+		if grep -q 'acelerapages:acelerapages@' .env; then \
+			echo "    aviso: seu .env ainda usa a senha padrão antiga (issue #44)."; \
+			echo "    Para trocar: 'docker compose down -v', apague o .env e rode 'make setup' de novo."; \
+		fi; \
 	else \
 		tr -d '\r' < .env.example > .env; \
-		echo "==> .env criado a partir do .env.example"; \
+		pw=$$(openssl rand -hex 16 2>/dev/null || head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n'); \
+		tmpenv=$$(mktemp); sed "s/CHANGE_ME_POSTGRES_PASSWORD/$$pw/g" .env > "$$tmpenv"; mv "$$tmpenv" .env; \
+		echo "==> .env criado a partir do .env.example (senha do Postgres gerada)"; \
 	fi; \
 	echo "==> subindo o Postgres e esperando ficar healthy"; \
 	docker compose up -d --wait; \

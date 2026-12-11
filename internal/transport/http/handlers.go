@@ -14,41 +14,71 @@ type Handler struct {
 	Posts    *application.PostService
 	Books    *application.BookService
 	Streaks  *application.StreakService
+	// CookieSecure sets the Secure flag on the session and OAuth-state
+	// cookies. It must be true whenever the API is served over HTTPS
+	// (production); it is false only for plain-HTTP local development.
+	CookieSecure bool
 }
 
 // --- Auth (Discord OAuth2) ---
 
 // DiscordLogin redirects the browser to Discord's authorization page.
+// It also sets a short-lived HttpOnly cookie with the OAuth state, so
+// the callback can verify the login was started by this browser
+// (issue #49).
 func (h *Handler) DiscordLogin(w http.ResponseWriter, r *http.Request) {
-	url, err := h.Auth.LoginURL()
+	url, state, err := h.Auth.LoginURL()
 	if err != nil {
 		writeError(w, err)
 		return
 	}
+	setStateCookie(w, state, h.CookieSecure)
 	http.Redirect(w, r, url, http.StatusFound)
 }
 
 // DiscordCallback completes the Discord login: Discord redirects here
-// with ?code=...&state=... after the user authorizes the app.
+// with ?code=...&state=... after the user authorizes the app. On
+// success the session JWT is issued as an HttpOnly cookie (issue #30),
+// never in the JSON body, and the state cookie is cleared.
 func (h *Handler) DiscordCallback(w http.ResponseWriter, r *http.Request) {
-	user, token, err := h.Auth.HandleCallback(r.Context(), r.URL.Query().Get("code"), r.URL.Query().Get("state"))
+	user, token, err := h.Auth.HandleCallback(r.Context(), r.URL.Query().Get("code"), r.URL.Query().Get("state"), stateCookie(r))
 	if err != nil {
 		writeError(w, err)
 		return
 	}
+	setSessionCookie(w, token, h.CookieSecure)
+	clearStateCookie(w, h.CookieSecure)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"user":  publicUser(user),
-		"token": token,
+		"user": publicUser(user),
 	})
+}
+
+// Logout clears the session cookie. The JWT itself is stateless, so
+// there is nothing to revoke server-side; the browser just forgets it.
+// Public on purpose: clearing a cookie needs no session.
+func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
+	clearSessionCookie(w, h.CookieSecure)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// Session answers whether the request carries a valid session
+// (issue #30): the front cannot read the HttpOnly cookie, so on load it
+// asks here instead of guessing. 200 with the user id, or 401 from the
+// middleware when there is no session.
+func (h *Handler) Session(w http.ResponseWriter, r *http.Request) {
+	userID, _ := userIDFromContext(r.Context())
+	writeJSON(w, http.StatusOK, map[string]any{"user_id": userID})
 }
 
 // --- Profile ---
 
 func publicUser(u *domain.User) map[string]any {
+	// The Discord id is deliberately NOT included (issue #47): it is an
+	// internal identifier, and the front only needs the username and
+	// avatar for profile links.
 	return map[string]any{
 		"id":                        u.ID,
 		"name":                      u.Name,
-		"discord_id":                u.DiscordID,
 		"discord_username":          u.DiscordUsername,
 		"bio":                       u.Bio,
 		"photo_url":                 u.PhotoURL,

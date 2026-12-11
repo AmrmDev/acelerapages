@@ -30,7 +30,7 @@ type AuthService struct {
 	Users       UserRepository
 	Discord     DiscordClient
 	GuildID     string
-	StateSecret []byte // HMAC key for the OAuth state parameter; use the JWT secret.
+	StateSecret []byte // HMAC key for the OAuth state parameter.
 	Tokens      TokenIssuer
 	Now         func() time.Time // injectable clock; defaults to time.Now
 	// AdminDiscordIDs are the Discord user ids promoted to admin on login.
@@ -45,13 +45,15 @@ func (s *AuthService) now() time.Time {
 }
 
 // LoginURL returns the Discord authorization URL with a signed state
-// parameter (CSRF protection, valid for 10 minutes).
-func (s *AuthService) LoginURL() (string, error) {
+// parameter (CSRF protection, valid for 10 minutes) and the state
+// itself, so the caller can bind it to the browser that started the
+// login with a short-lived cookie (issue #49).
+func (s *AuthService) LoginURL() (string, string, error) {
 	state, err := s.newState()
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return s.Discord.AuthorizeURL(state), nil
+	return s.Discord.AuthorizeURL(state), state, nil
 }
 
 // HandleCallback completes the login: it validates the state, exchanges
@@ -59,9 +61,17 @@ func (s *AuthService) LoginURL() (string, error) {
 // user's guilds, and refuses anyone who is not in the AceleraDev guild.
 // Members are found by Discord id or created on first login, with the
 // profile seeded from Discord.
-func (s *AuthService) HandleCallback(ctx context.Context, code, state string) (*domain.User, string, error) {
+//
+// expectedState is the state the browser stored in a cookie when the
+// login started (issue #49): the state in the query must match it, so a
+// login cannot be completed by a browser that never started one. An
+// empty expectedState rejects the callback outright.
+func (s *AuthService) HandleCallback(ctx context.Context, code, state, expectedState string) (*domain.User, string, error) {
 	if strings.TrimSpace(code) == "" {
 		return nil, "", domain.ErrValidation
+	}
+	if expectedState == "" || !hmac.Equal([]byte(state), []byte(expectedState)) {
+		return nil, "", domain.ErrUnauthorized
 	}
 	if err := s.validateState(state); err != nil {
 		return nil, "", domain.ErrUnauthorized
@@ -162,7 +172,11 @@ func isGuildMember(guilds []string, guildID string) bool {
 //
 // The state is "base64(timestamp | random 16 bytes) . base64(HMAC)", so
 // the server can verify it without storing anything. It expires after
-// 10 minutes.
+// 10 minutes. The HMAC alone does not bind the login to a browser —
+// anyone who can guess or steal a valid state could finish the login —
+// so the login handler also stores the state in a short-lived HttpOnly
+// cookie and the callback requires the query state to match it
+// (issue #49). PKCE (#42) is the natural follow-up, not done here.
 
 const stateTTL = 10 * time.Minute
 

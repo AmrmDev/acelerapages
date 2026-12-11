@@ -4,7 +4,10 @@ services:
     container_name: acelerapages-postgres
     environment:
       POSTGRES_USER: acelerapages
-      POSTGRES_PASSWORD: acelerapages
+      # No known default password (issue #44): 'make setup' generates one
+      # per developer and stores it in .env. Compose reads .env on its own;
+      # starting the stack without it fails with a clear error.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD não definida — rode 'make setup' (gera uma senha no .env)}
       POSTGRES_DB: acelerapages
     ports:
       - "5432:5432"

@@ -51,7 +51,7 @@ O desenho completo do produto está em [docs/discovery.md](docs/discovery.md).
 | Rota do front | Tela | Acesso |
 | ------------- | ---- | ------ |
 | `/login` | Entrada com Discord | pública |
-| `/auth/callback` | Retorno do Discord, salva o token e volta para a página pedida | pública |
+| `/auth/callback` | Retorno do Discord, confirma a sessão e volta para a página pedida | pública |
 | `/` | Feed | logado |
 | `/livro-da-semana` | Livro da semana, sugestões e votação | pública |
 | `/sugerir` | Sugerir um livro | logado |
@@ -62,7 +62,7 @@ O desenho completo do produto está em [docs/discovery.md](docs/discovery.md).
 
 ## API
 
-Base em produção: `https://api-production-b478b626.up.railway.app`. O front chama sempre `/api` na própria origem e a Vercel reescreve para a API, então não há CORS. Autenticação: `Authorization: Bearer <token>` em todas as rotas, exceto as marcadas como públicas. O token é um JWT de 24h, guardado no `localStorage` (`pages.token`).
+Base em produção: `https://api-production-b478b626.up.railway.app`. O front chama sempre `/api` na própria origem e a Vercel reescreve para a API, então não há CORS. Autenticação: a sessão é um JWT de 24h guardado num cookie HttpOnly, Secure, SameSite=Lax (`pages.session`), que o navegador envia em toda chamada — o JavaScript nunca vê o token e nada fica no `localStorage`. `Authorization: Bearer <token>` continua aceito nas rotas logadas, para scripts e curl. O login do Discord também usa um cookie HttpOnly de curta duração com o `state`, conferido no callback, para prender o login ao navegador que o começou.
 
 ### Rotas
 
@@ -70,7 +70,9 @@ Base em produção: `https://api-production-b478b626.up.railway.app`. O front ch
 | ------ | ---- | ------ | --------- |
 | GET | `/health` | pública | Status da API → `{"service":"acelerapages","status":"ok"}` |
 | GET | `/auth/discord/login` | pública | Redireciona (302) para a autorização do Discord |
-| GET | `/auth/discord/callback?code=&state=` | pública | Completa o login → usuário + token |
+| GET | `/auth/discord/callback?code=&state=` | pública | Completa o login → usuário (a sessão vem em cookie HttpOnly) |
+| POST | `/auth/logout` | pública | Apaga o cookie de sessão (204) |
+| GET | `/auth/session` | logado | Confere se há sessão válida → `{user_id}` (o front pergunta aqui ao carregar) |
 | GET | `/book-of-the-week` | pública | Livro mais votado da semana (`suggestion: null` sem votos) |
 | GET | `/me` | logado | Perfil + streak + livros lidos + últimas 10 resenhas |
 | PATCH | `/me` | logado | Atualiza `bio`, `photo_url`, `currently_reading_book_id` |
@@ -115,7 +117,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
 
 ### Respostas
 
-**Usuário** (`publicUser`): `id`, `name`, `discord_id`, `discord_username`, `bio`, `photo_url`, `currently_reading_book_id`, `role` (`member` | `admin`), `created_at`.
+**Usuário** (`publicUser`): `id`, `name`, `discord_username`, `bio`, `photo_url`, `currently_reading_book_id`, `role` (`member` | `admin`), `created_at`. O `discord_id` não é exposto (é um identificador interno).
 
 **Perfil** (`GET /me`, `GET /users/:id`): `{user, current_streak, longest_streak, books_read, reviews}` (até 10 resenhas).
 
@@ -191,8 +193,9 @@ Copie `.env.example` para `.env` e nunca commite o `.env` com segredos reais.
 
 | Variável | Para que serve |
 | -------- | -------------- |
-| `DATABASE_URL` | Postgres (local: `postgres://acelerapages:acelerapages@localhost:5432/acelerapages`) |
+| `DATABASE_URL` | Postgres (local: gerado pelo `make setup` no `.env`; sem senha padrão conhecida) |
 | `JWT_SECRET` | Segredo do JWT — troque por um aleatório seu |
+| `COOKIE_SECURE` | `true` por padrão (cookies `Secure`); `false` só no dev local em HTTP |
 | `DISCORD_CLIENT_ID` | App do Discord |
 | `DISCORD_CLIENT_SECRET` | App do Discord |
 | `DISCORD_REDIRECT_URI` | Callback do front, ex.: `http://localhost:5173/auth/callback` (produção: `https://www.aclrpages.com/auth/callback`) |
@@ -323,9 +326,9 @@ Não há cadastro por email/senha nem código de convite. O login é OAuth2 com 
 4. Pegue o **id do servidor** (Guild ID): no Discord, ative o Modo Desenvolvedor (Configurações → Avançado), clique com o botão direito no servidor do AceleraDev e copie o ID — é o `DISCORD_GUILD_ID`.
 5. Ative os escopos `identify` e `guilds` — o fluxo pede os dois; nenhum escopo privilegiado (bot, membros) é necessário, a aplicação não precisa ser um bot nem entrar no servidor.
 
-Fluxo: `GET /auth/discord/login` redireciona para o Discord → o usuário autoriza → o Discord redireciona para a rota `/auth/callback?code=...` do front, que chama `GET /auth/discord/callback` na API → a API troca o código por um token, confere se o usuário está no servidor do AceleraDev (quem não é membro recebe 403) e cria ou encontra o usuário pelo id do Discord, com nome e foto vindos do perfil. A sessão continua sendo um JWT de 24h, enviado como `Authorization: Bearer`.
+Fluxo: `GET /auth/discord/login` redireciona para o Discord → o usuário autoriza → o Discord redireciona para a rota `/auth/callback?code=...` do front, que chama `GET /auth/discord/callback` na API → a API troca o código por um token, confere se o usuário está no servidor do AceleraDev (quem não é membro recebe 403) e cria ou encontra o usuário pelo id do Discord, com nome e foto vindos do perfil. A sessão é um JWT de 24h num cookie HttpOnly, Secure, SameSite=Lax; o front pergunta `GET /auth/session` ao carregar para saber se há sessão.
 
-O `state` do login é assinado com HMAC e válido por 10 minutos, mas não está preso ao navegador que começou o login (issue #13, correção pendente com cookie HttpOnly).
+O `state` do login é assinado com HMAC e válido por 10 minutos, e fica preso ao navegador que começou o login: o login grava o `state` num cookie HttpOnly de curta duração e o callback só aceita um `state` igual ao do cookie (issue #49, reabertura da #13). PKCE (#42) é o follow-up natural, ainda não feito.
 
 ## Admins
 

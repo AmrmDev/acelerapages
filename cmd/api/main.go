@@ -58,6 +58,9 @@ func main() {
 		Posts:    &application.PostService{Posts: posts, Books: books, Activities: activities},
 		Books:    &application.BookService{Books: books, Suggestions: suggestions, Votes: votes, Activities: activities},
 		Streaks:  &application.StreakService{Activities: activities},
+		// Session and OAuth-state cookies are Secure by default
+		// (COOKIE_SECURE, true unless set to false for local HTTP dev).
+		CookieSecure: cfg.CookieSecure,
 	}
 
 	server := &http.Server{
