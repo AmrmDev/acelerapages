@@ -86,17 +86,7 @@ func (s *PostService) resolveBook(ctx context.Context, in CreatePostInput) (*dom
 	if title == "" || author == "" {
 		return nil, domain.ErrValidation
 	}
-	if book, err := s.Books.FindByTitleAuthor(ctx, title, author); err == nil && book != nil {
-		return book, nil
-	}
-	book := &domain.Book{Title: title, Author: author, CreatedAt: s.now()}
-	if err := book.Validate(); err != nil {
-		return nil, err
-	}
-	if err := s.Books.Create(ctx, book); err != nil {
-		return nil, err
-	}
-	return book, nil
+	return findOrCreateBook(ctx, s.Books, title, author, s.now())
 }
 
 // ListFeed returns the community feed, newest first.

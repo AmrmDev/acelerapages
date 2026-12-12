@@ -112,3 +112,57 @@ func TestVoteRejectsPastWeekSuggestion(t *testing.T) {
 		t.Fatalf("vote on current-week suggestion should succeed after rejected past-week vote, got %v", err)
 	}
 }
+
+// racingBooks simulates a concurrent request that creates the same book
+// between our lookup and our insert: the first lookup misses, Create hits
+// the unique constraint, and the next lookup finds the other request's book.
+type racingBooks struct {
+	winner  *domain.Book
+	created bool
+}
+
+func (f *racingBooks) FindByID(_ context.Context, _ string) (*domain.Book, error) {
+	return nil, domain.ErrBookNotFound
+}
+
+func (f *racingBooks) FindByTitleAuthor(_ context.Context, _, _ string) (*domain.Book, error) {
+	if f.created {
+		return f.winner, nil
+	}
+	return nil, domain.ErrBookNotFound
+}
+
+func (f *racingBooks) Create(_ context.Context, _ *domain.Book) error {
+	f.created = true
+	return domain.ErrBookExists
+}
+
+func TestSuggestBookReusesBookCreatedConcurrently(t *testing.T) {
+	books := &racingBooks{winner: &domain.Book{ID: "b1", Title: "Dom Casmurro", Author: "Machado de Assis"}}
+	svc := &BookService{
+		Books:       books,
+		Suggestions: &fakeSuggestions{byID: map[string]*domain.Suggestion{}},
+		Now:         func() time.Time { return time.Now().UTC() },
+	}
+
+	s, err := svc.SuggestBook(context.Background(), "u1", "Dom Casmurro", "Machado de Assis", "clássico")
+	if err != nil {
+		t.Fatalf("suggestion should reuse the book created concurrently, got %v", err)
+	}
+	if s.BookID != "b1" {
+		t.Fatalf("suggestion book = %q, want b1", s.BookID)
+	}
+}
+
+func TestResolveBookReusesBookCreatedConcurrently(t *testing.T) {
+	books := &racingBooks{winner: &domain.Book{ID: "b1", Title: "Dom Casmurro", Author: "Machado de Assis"}}
+	svc := &PostService{Books: books, Now: func() time.Time { return time.Now().UTC() }}
+
+	book, err := svc.resolveBook(context.Background(), CreatePostInput{Title: "Dom Casmurro", Author: "Machado de Assis"})
+	if err != nil {
+		t.Fatalf("post should reuse the book created concurrently, got %v", err)
+	}
+	if book.ID != "b1" {
+		t.Fatalf("post book = %q, want b1", book.ID)
+	}
+}

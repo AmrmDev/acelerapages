@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -31,12 +32,9 @@ func (s *BookService) SuggestBook(ctx context.Context, userID, title, author, re
 	if title == "" || author == "" || reason == "" {
 		return nil, domain.ErrValidation
 	}
-	book, err := s.Books.FindByTitleAuthor(ctx, title, author)
+	book, err := findOrCreateBook(ctx, s.Books, title, author, s.now())
 	if err != nil {
-		book = &domain.Book{Title: title, Author: author, CreatedAt: s.now()}
-		if err := s.Books.Create(ctx, book); err != nil {
-			return nil, err
-		}
+		return nil, err
 	}
 	suggestion := &domain.Suggestion{
 		BookID:      book.ID,
@@ -53,6 +51,28 @@ func (s *BookService) SuggestBook(ctx context.Context, userID, title, author, re
 		return nil, err
 	}
 	return suggestion, nil
+}
+
+// findOrCreateBook returns the book with this title and author, creating it
+// if unknown. When a concurrent request creates the same book between the
+// lookup and the insert, the unique constraint rejects ours and the book the
+// other request created is reused (issue #37).
+func findOrCreateBook(ctx context.Context, books BookRepository, title, author string, now time.Time) (*domain.Book, error) {
+	if book, err := books.FindByTitleAuthor(ctx, title, author); err == nil && book != nil {
+		return book, nil
+	}
+	book := &domain.Book{Title: title, Author: author, CreatedAt: now}
+	if err := book.Validate(); err != nil {
+		return nil, err
+	}
+	err := books.Create(ctx, book)
+	if errors.Is(err, domain.ErrBookExists) {
+		return books.FindByTitleAuthor(ctx, title, author)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return book, nil
 }
 
 // ListSuggestions returns the suggestions for a week, most voted first.

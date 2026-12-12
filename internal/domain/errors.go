@@ -8,6 +8,7 @@ var (
 	ErrUnauthorized       = errors.New("unauthorized")
 	ErrUserNotFound       = errors.New("user not found")
 	ErrBookNotFound       = errors.New("book not found")
+	ErrBookExists         = errors.New("book already exists")
 	ErrSuggestionNotFound = errors.New("suggestion not found")
 	ErrAlreadyVoted       = errors.New("user already voted this week")
 	// ErrSuggestionNotCurrentWeek is returned when a vote targets a

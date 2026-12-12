@@ -26,6 +26,9 @@ func (r *PostgresBooks) FindByTitleAuthor(ctx context.Context, title, author str
 func (r *PostgresBooks) Create(ctx context.Context, b *domain.Book) error {
 	b.ID = newUUID()
 	_, err := r.DB.NewInsert().Model(bookRowFromDomain(b)).Exec(ctx)
+	if isUniqueViolation(err) {
+		return domain.ErrBookExists
+	}
 	return err
 }
 
