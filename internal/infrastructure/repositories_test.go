@@ -132,6 +132,10 @@ func TestPostgresBooks(t *testing.T) {
 	if _, err := books.FindByID(ctx, newUUID()); !errors.Is(err, domain.ErrBookNotFound) {
 		t.Fatalf("FindByID inexistente = %v, queria ErrBookNotFound", err)
 	}
+	dup := &domain.Book{Title: "Dom Casmurro", Author: "Autor", CreatedAt: time.Now().UTC()}
+	if err := books.Create(ctx, dup); !errors.Is(err, domain.ErrBookExists) {
+		t.Fatalf("Create duplicado = %v, queria ErrBookExists", err)
+	}
 }
 
 func TestPostgresPostsFeed(t *testing.T) {
