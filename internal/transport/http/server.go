@@ -2,6 +2,7 @@ package http
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 
 	"github.com/AmrmDev/acelerapages/internal/application"
@@ -9,9 +10,11 @@ import (
 
 // NewServer wires all routes. Public routes: health, auth, book of the
 // week. Everything else requires a session (HttpOnly cookie, or a Bearer
-// token for scripts and curl). Every request goes through RateLimit
-// (body size cap and per-person request budget).
-func NewServer(h *Handler, tokens application.TokenIssuer) http.Handler {
+// token for scripts and curl). Every request goes through RateLimit (body
+// size cap and per-person request budget), and RequestLog wraps it from the
+// outside so every request — including rate-limited ones — gets one JSON
+// log line.
+func NewServer(h *Handler, tokens application.TokenIssuer, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
@@ -36,5 +39,5 @@ func NewServer(h *Handler, tokens application.TokenIssuer) http.Handler {
 	mux.Handle("POST /votes", requireAuth(tokens, h.Vote))
 	mux.Handle("GET /streak/me", requireAuth(tokens, h.GetMyStreak))
 
-	return RateLimit(DefaultLimits, tokens, nil)(mux)
+	return RequestLog(logger, tokens)(RateLimit(DefaultLimits, tokens, nil)(mux))
 }

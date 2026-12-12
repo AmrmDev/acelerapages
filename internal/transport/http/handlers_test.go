@@ -289,7 +289,7 @@ func TestPublicUserHidesDiscordID(t *testing.T) {
 }
 
 func TestSessionEndpoint(t *testing.T) {
-	srv := NewServer(newTestHandler(), fakeTokens{})
+	srv := NewServer(newTestHandler(), fakeTokens{}, nil)
 
 	// No session cookie: 401.
 	rec := httptest.NewRecorder()
