@@ -60,6 +60,26 @@ O desenho completo do produto está em [docs/discovery.md](docs/discovery.md).
 | `/admin` | Administração (ações bloqueadas sem rota no backend) | admin |
 | `*` | Página não encontrada | pública |
 
+## O webapp
+
+Capturas do app ao vivo (www.aclrpages.com), semana 50:
+
+### Página inicial — "leia junto."
+
+![Página inicial do AceleraPages — "leia junto."](docs/images/landing-leia-junto.png)
+
+### Feed
+
+![Feed do AceleraPages](docs/images/feed.png)
+
+### Livro da semana — "A coragem de não agradar"
+
+![Livro da semana — "A coragem de não agradar"](docs/images/livro-da-semana.png)
+
+### Perfil
+
+![Perfil de um membro no AceleraPages](docs/images/perfil.png)
+
 ## API
 
 Base em produção: `https://api-production-b478b626.up.railway.app`. O front chama sempre `/api` na própria origem e a Vercel reescreve para a API, então não há CORS. Autenticação: `Authorization: Bearer <token>` em todas as rotas, exceto as marcadas como públicas. O token é um JWT de 24h, guardado no `localStorage` (`pages.token`).
