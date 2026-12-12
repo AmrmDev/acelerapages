@@ -39,9 +39,33 @@ type VoteRepository interface {
 
 type PostRepository interface {
 	Create(ctx context.Context, p *domain.Post) error
+	FindByID(ctx context.Context, id string) (*domain.Post, error)
 	ListFeed(ctx context.Context, postType domain.PostType, limit, offset int) ([]*domain.Post, error)
 	ListByUser(ctx context.Context, userID string, postType domain.PostType, limit, offset int) ([]*domain.Post, error)
 	CountBooksRead(ctx context.Context, userID string) (int, error)
+	// LikeCounts returns the total likes per post id.
+	LikeCounts(ctx context.Context, postIDs []string) (map[string]int, error)
+	// CommentCounts returns the total comments per post id.
+	CommentCounts(ctx context.Context, postIDs []string) (map[string]int, error)
+	// LikedBy returns, for each post id, whether userID liked it.
+	LikedBy(ctx context.Context, userID string, postIDs []string) (map[string]bool, error)
+}
+
+// CommentRepository stores the flat (one-level) replies to a post.
+type CommentRepository interface {
+	Create(ctx context.Context, c *domain.PostComment) error
+	// ListByPost returns the post's comments oldest first.
+	ListByPost(ctx context.Context, postID string) ([]*domain.PostComment, error)
+	FindByID(ctx context.Context, id string) (*domain.PostComment, error)
+	Delete(ctx context.Context, id string) error
+}
+
+// PostLikeRepository stores one like per (post, user) pair.
+type PostLikeRepository interface {
+	// Like records a like. Liking twice is a no-op, not an error.
+	Like(ctx context.Context, postID, userID string) error
+	// Unlike removes a like. Unliking without a like is a no-op.
+	Unlike(ctx context.Context, postID, userID string) error
 }
 
 type ActivityRepository interface {

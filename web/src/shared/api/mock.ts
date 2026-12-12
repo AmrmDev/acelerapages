@@ -9,13 +9,15 @@
  *   - post and vote record reading activity; streak counts consecutive days
  *     up to today (or yesterday, if nothing yet today)
  *   - book of the week = most voted suggestion of the current week
+ *   - comments are flat replies, body 1..1000 chars, only the author (or
+ *     an admin) deletes; one like per user per post, like/unlike idempotent
  * Days and weeks follow America/Sao_Paulo, like the API.
  * Like the real API, the feed carries user_name but no photo, and a
  * created post comes back without the denormalized names.
  * State lives in memory and resets on reload.
  */
 import type { User } from '@/modules/auth/model/types';
-import type { Post, PostType } from '@/modules/feed/model/types';
+import type { Post, PostComment, PostType } from '@/modules/feed/model/types';
 import type { Book, Suggestion } from '@/modules/books/model/types';
 import { isoWeek, localDay } from '@/shared/lib/time';
 import { SOCIAL_NETWORKS, isValidHandle } from '@/modules/profile/model/social';
@@ -116,6 +118,9 @@ export function createMockApi({ latency = true }: { latency?: boolean } = {}) {
     user_name: '',
     book_title: '',
     book_author: '',
+    like_count: 0,
+    comment_count: 0,
+    liked_by_me: false,
     ...extra,
   });
 
@@ -163,6 +168,17 @@ export function createMockApi({ latency = true }: { latency?: boolean } = {}) {
   ['u-5', 'u-7'].forEach((u) => seedVote(u, suggestions[1]));
   seedVote('u-6', suggestions[3]);
 
+  // comments and likes on posts (#55): flat replies, one like per user.
+  const comments: PostComment[] = [];
+  const likes: { post_id: string; user_id: string; created_at: string }[] = [];
+  const seedComment = (post_id: string, author_id: string, body: string, age: number) =>
+    comments.push({ id: uuid(), post_id, author_id, author_name: '', body, created_at: ago(age) });
+  seedComment(posts[0]!.id, 'u-3', 'Os olhos de ressaca são a melhor imagem do livro.', 0.2 * H);
+  seedComment(posts[1]!.id, 'u-4', 'Também achei a família a parte mais triste.', 1 * H);
+  likes.push({ post_id: posts[1]!.id, user_id: ME_ID, created_at: ago(H) });
+  likes.push({ post_id: posts[1]!.id, user_id: 'u-4', created_at: ago(H) });
+  likes.push({ post_id: posts[0]!.id, user_id: 'u-5', created_at: ago(H) });
+
   // reading activity: active days per user (UTC calendar days)
   const dayKey = (d: Date) => localDay(d);
   const activities = new Map<string, Set<string>>();
@@ -204,7 +220,19 @@ export function createMockApi({ latency = true }: { latency?: boolean } = {}) {
   function withDenorm(p: Post): Post {
     const u = users.find((x) => x.id === p.user_id)!;
     const b = books.find((x) => x.id === p.book_id)!;
-    return { ...p, user_name: u.name, book_title: b.title, book_author: b.author };
+    return {
+      ...p,
+      user_name: u.name,
+      book_title: b.title,
+      book_author: b.author,
+      like_count: likes.filter((l) => l.post_id === p.id).length,
+      comment_count: comments.filter((c) => c.post_id === p.id).length,
+      liked_by_me: likes.some((l) => l.post_id === p.id && l.user_id === ME_ID),
+    };
+  }
+
+  function withAuthor(c: PostComment): PostComment {
+    return { ...c, author_name: users.find((x) => x.id === c.author_id)?.name ?? '' };
   }
 
   function withVotes(s: Suggestion): Suggestion {
@@ -334,6 +362,59 @@ export function createMockApi({ latency = true }: { latency?: boolean } = {}) {
       posts.push(p);
       record(me);
       return ok(p, 201); // like the API: no user_name/book_title on create
+    }
+    // One post, with counts (GET /posts/{id}).
+    const postMatch = url.pathname.match(/^\/posts\/([^/]+)$/);
+    if (method === 'GET' && postMatch) {
+      const p = posts.find((x) => x.id === postMatch[1]);
+      return p ? ok(withDenorm(p)) : fail(404, 'post not found');
+    }
+    // Comments on a post: list, create, delete (#55).
+    const commentMatch = url.pathname.match(/^\/posts\/([^/]+)\/comments(?:\/([^/]+))?$/);
+    if (commentMatch) {
+      const postId = commentMatch[1]!;
+      const commentId = commentMatch[2];
+      const p = posts.find((x) => x.id === postId);
+      if (!p) return fail(404, 'post not found');
+      if (method === 'GET' && !commentId) {
+        return ok({
+          comments: comments
+            .filter((c) => c.post_id === postId)
+            .sort((a, b) => a.created_at.localeCompare(b.created_at))
+            .map(withAuthor),
+        });
+      }
+      if (method === 'POST' && !commentId) {
+        const body = typeof b.body === 'string' ? b.body.trim() : '';
+        if (!body || body.length > 1000) return VALIDATION();
+        const c: PostComment = { id: uuid(), post_id: postId, author_id: me, author_name: '', body, created_at: now().toISOString() };
+        comments.push(c);
+        return ok(withAuthor(c), 201);
+      }
+      if (method === 'DELETE' && commentId) {
+        const c = comments.find((x) => x.id === commentId && x.post_id === postId);
+        if (!c) return fail(404, 'comment not found');
+        if (c.author_id !== me && users.find((x) => x.id === me)?.role !== 'admin') return fail(403, 'forbidden');
+        comments.splice(comments.indexOf(c), 1);
+        return ok(null, 204);
+      }
+    }
+    // Likes on a post: like / unlike, both idempotent (#55).
+    const likeMatch = url.pathname.match(/^\/posts\/([^/]+)\/like$/);
+    if (likeMatch) {
+      const postId = likeMatch[1]!;
+      if (!posts.some((x) => x.id === postId)) return fail(404, 'post not found');
+      if (method === 'POST') {
+        if (!likes.some((l) => l.post_id === postId && l.user_id === me)) {
+          likes.push({ post_id: postId, user_id: me, created_at: now().toISOString() });
+        }
+        return ok({ liked: true });
+      }
+      if (method === 'DELETE') {
+        const i = likes.findIndex((l) => l.post_id === postId && l.user_id === me);
+        if (i >= 0) likes.splice(i, 1);
+        return ok({ liked: false });
+      }
     }
     if (route === 'POST /suggestions') {
       if (blank(b.title) || blank(b.author) || blank(b.reason)) return VALIDATION();

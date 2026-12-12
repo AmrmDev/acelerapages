@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { postFormSchema } from './rules';
+import { commentSchema, postFormSchema } from './rules';
 
 // Mirrors domain/post.go Post.Validate.
 const base = { title: 'Dom Casmurro', author: 'Machado de Assis', text: 'Bom demais' };
@@ -28,5 +28,23 @@ describe('post rules', () => {
   it('always needs book title, author and text (whitespace is blank)', () => {
     const got = issues({ type: 'review', rating: 3, title: ' ', author: '', text: '  ' });
     expect(got).toEqual(expect.arrayContaining(['title', 'author', 'text']));
+  });
+});
+
+// Mirrors domain/comment.go PostComment.Validate.
+describe('comment rules', () => {
+  it('accepts a non-blank body up to 1000 characters', () => {
+    expect(commentSchema.safeParse({ body: 'Concordo demais.' }).success).toBe(true);
+    expect(commentSchema.safeParse({ body: 'x'.repeat(1000) }).success).toBe(true);
+  });
+  it('rejects a blank body', () => {
+    const r = commentSchema.safeParse({ body: '   ' });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues[0]?.message).toBe('Escreva alguma coisa.');
+  });
+  it('rejects a body over 1000 characters', () => {
+    const r = commentSchema.safeParse({ body: 'x'.repeat(1001) });
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues[0]?.message).toBe('Máximo de 1000 caracteres.');
   });
 });

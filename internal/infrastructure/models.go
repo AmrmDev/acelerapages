@@ -162,6 +162,50 @@ func (r *postRow) toDomain() *domain.Post {
 	return out
 }
 
+type postCommentRow struct {
+	bun.BaseModel `bun:"table:post_comments,alias:comment"`
+
+	ID        string    `bun:"id,pk"`
+	PostID    string    `bun:"post_id"`
+	AuthorID  string    `bun:"author_id"`
+	Body      string    `bun:"body"`
+	CreatedAt time.Time `bun:"created_at"`
+
+	User *userRow `bun:"rel:belongs-to,join:author_id=id"`
+}
+
+func postCommentRowFromDomain(c *domain.PostComment) *postCommentRow {
+	return &postCommentRow{
+		ID:        c.ID,
+		PostID:    c.PostID,
+		AuthorID:  c.AuthorID,
+		Body:      c.Body,
+		CreatedAt: c.CreatedAt,
+	}
+}
+
+func (r *postCommentRow) toDomain() *domain.PostComment {
+	out := &domain.PostComment{
+		ID:        r.ID,
+		PostID:    r.PostID,
+		AuthorID:  r.AuthorID,
+		Body:      r.Body,
+		CreatedAt: r.CreatedAt,
+	}
+	if r.User != nil {
+		out.AuthorName = r.User.Name
+	}
+	return out
+}
+
+type postLikeRow struct {
+	bun.BaseModel `bun:"table:post_likes,alias:like"`
+
+	PostID    string    `bun:"post_id,pk"`
+	UserID    string    `bun:"user_id,pk"`
+	CreatedAt time.Time `bun:"created_at"`
+}
+
 type suggestionRow struct {
 	bun.BaseModel `bun:"table:suggestions,alias:suggestion"`
 

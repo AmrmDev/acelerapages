@@ -97,6 +97,56 @@ describe('posts', () => {
   });
 });
 
+describe('comments and likes (#55)', () => {
+  it('a comment is created (201), listed oldest first, and counted on the feed', async () => {
+    const feed = (await call('GET', '/feed?limit=100')).data.posts;
+    const post = feed.find((p: any) => p.comment_count === 0);
+    expect(post).toBeDefined();
+    const created = await call('POST', `/posts/${post.id}/comments`, { body: '  Concordo demais! ' });
+    expect(created.status).toBe(201);
+    expect(created.data.body).toBe('Concordo demais!');
+    expect(created.data.author_name).toBe('Rafa Lima');
+    const list = (await call('GET', `/posts/${post.id}/comments`)).data.comments;
+    expect(list).toHaveLength(1);
+    expect(list[0].id).toBe(created.data.id);
+    const again = (await call('GET', '/feed?limit=100')).data.posts.find((p: any) => p.id === post.id);
+    expect(again.comment_count).toBe(1);
+  });
+  it('blank or >1000 chars is 400; unknown post is 404', async () => {
+    const post = (await call('GET', '/feed?limit=1')).data.posts[0];
+    expect((await call('POST', `/posts/${post.id}/comments`, { body: '   ' })).status).toBe(400);
+    expect((await call('POST', `/posts/${post.id}/comments`, { body: 'x'.repeat(1001) })).status).toBe(400);
+    expect((await call('POST', '/posts/nope/comments', { body: 'ok' })).status).toBe(404);
+    expect((await call('GET', '/posts/nope/comments')).status).toBe(404);
+  });
+  it('the author deletes their own comment; unknown comment is 404', async () => {
+    const post = (await call('GET', '/feed?limit=1')).data.posts[0];
+    const created = await call('POST', `/posts/${post.id}/comments`, { body: 'para apagar' });
+    expect((await call('DELETE', `/posts/${post.id}/comments/nope`)).status).toBe(404);
+    expect((await call('DELETE', `/posts/${post.id}/comments/${created.data.id}`)).status).toBe(204);
+    const list = (await call('GET', `/posts/${post.id}/comments`)).data.comments;
+    expect(list.find((c: any) => c.id === created.data.id)).toBeUndefined();
+  });
+  it('like twice stays liked once; unlike is idempotent; counts and liked_by_me follow', async () => {
+    const post = (await call('GET', '/feed?limit=100')).data.posts.find((p: any) => !p.liked_by_me);
+    const before = post.like_count;
+    expect((await call('POST', `/posts/${post.id}/like`, {})).status).toBe(200);
+    expect((await call('POST', `/posts/${post.id}/like`, {})).status).toBe(200);
+    let after = (await call('GET', `/posts/${post.id}`)).data;
+    expect(after.like_count).toBe(before + 1);
+    expect(after.liked_by_me).toBe(true);
+    expect((await call('DELETE', `/posts/${post.id}/like`)).status).toBe(200);
+    expect((await call('DELETE', `/posts/${post.id}/like`)).status).toBe(200);
+    after = (await call('GET', `/posts/${post.id}`)).data;
+    expect(after.like_count).toBe(before);
+    expect(after.liked_by_me).toBe(false);
+  });
+  it('like and comments on an unknown post are 404', async () => {
+    expect((await call('POST', '/posts/nope/like', {})).status).toBe(404);
+    expect((await call('DELETE', '/posts/nope/like')).status).toBe(404);
+  });
+});
+
 describe('streak (America/Sao_Paulo days)', () => {
   it('posting today extends the current streak by one', async () => {
     const before = (await call('GET', '/streak/me')).data;

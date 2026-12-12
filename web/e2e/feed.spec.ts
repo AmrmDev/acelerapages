@@ -133,6 +133,23 @@ test.describe('feed', () => {
     expect(patch).toHaveLength(1);
     expect(patch[0]!.body).toEqual({ currently_reading_book_id: 'b-1' }); // Rafa's own reading post is Dom Casmurro
   });
+
+  test('curtir e comentar um post (#55)', async ({ page, api }) => {
+    const card = page.locator('article').first();
+    await card.getByRole('button', { name: 'Curtir' }).click();
+    await expect(card.getByRole('button', { name: 'Descurtir' })).toBeVisible();
+    await expect.poll(() => api.calls.some((c) => c.method === 'POST' && c.path.endsWith('/like'))).toBe(true);
+
+    await card.getByRole('button', { name: 'Comentários' }).click();
+    await card.getByPlaceholder('Escreva um comentário…').fill('Também estou nessa parte!');
+    await card.getByRole('button', { name: 'Enviar' }).click();
+    await expect(card.getByText('Também estou nessa parte!')).toBeVisible();
+    expect(
+      api.calls.some(
+        (c) => c.method === 'POST' && c.path.endsWith('/comments') && (c.body as { body: string }).body === 'Também estou nessa parte!',
+      ),
+    ).toBe(true);
+  });
 });
 
 test.describe('fotos dos autores', () => {

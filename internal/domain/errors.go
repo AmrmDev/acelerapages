@@ -15,6 +15,11 @@ var (
 	// win the book of the week, so the vote would be wasted.
 	ErrSuggestionNotCurrentWeek = errors.New("suggestion is not from the current week")
 	ErrPostNotFound             = errors.New("post not found")
+	ErrCommentNotFound          = errors.New("comment not found")
+	// ErrForbidden is returned when the user may not do the action:
+	// deleting a comment that is neither theirs nor, for an admin,
+	// anyone's.
+	ErrForbidden = errors.New("forbidden")
 	// ErrNotGuildMember is returned when the Discord user is not a
 	// member of the AceleraDev guild.
 	ErrNotGuildMember = errors.New("not a member of the AceleraDev Discord server")

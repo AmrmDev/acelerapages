@@ -17,6 +17,9 @@ export interface Post {
   page: number | null; // reading only
   chapter: string; // reading only
   created_at: string;
+  like_count: number;
+  comment_count: number;
+  liked_by_me: boolean;
 }
 
 export interface FeedResponse {
@@ -33,4 +36,18 @@ export interface CreatePostInput {
   rating?: number;
   page?: number;
   chapter?: string;
+}
+
+/** A flat reply to a post. Mirrors domain/comment.go. */
+export interface PostComment {
+  id: string;
+  post_id: string;
+  author_id: string;
+  author_name: string;
+  body: string;
+  created_at: string;
+}
+
+export interface CommentsResponse {
+  comments: PostComment[];
 }

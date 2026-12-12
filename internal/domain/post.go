@@ -29,6 +29,13 @@ type Post struct {
 	UserName   string
 	BookTitle  string
 	BookAuthor string
+
+	// Interaction counts, filled in by the service layer (never stored
+	// on the post row): total likes and comments, and whether the
+	// viewer liked the post.
+	LikeCount    int
+	CommentCount int
+	LikedByMe    bool
 }
 
 // Validate enforces the per-type rules:

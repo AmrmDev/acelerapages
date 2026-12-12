@@ -43,6 +43,8 @@ func main() {
 	votes := &infrastructure.PostgresVotes{DB: db}
 	posts := &infrastructure.PostgresPosts{DB: db}
 	activities := &infrastructure.PostgresActivities{DB: db}
+	comments := &infrastructure.PostgresComments{DB: db}
+	postLikes := &infrastructure.PostgresPostLikes{DB: db}
 
 	tokens := infrastructure.NewJWTIssuer(cfg.JWTSecret)
 	discord := infrastructure.NewDiscordAPI(discordCfg.ClientID, discordCfg.ClientSecret, discordCfg.RedirectURI)
@@ -57,7 +59,7 @@ func main() {
 			AdminDiscordIDs: discordCfg.AdminDiscordIDs,
 		},
 		Profiles: &application.ProfileService{Users: users, Posts: posts, Activities: activities},
-		Posts:    &application.PostService{Posts: posts, Books: books, Activities: activities},
+		Posts:    &application.PostService{Posts: posts, Books: books, Activities: activities, Users: users, Comments: comments, Likes: postLikes},
 		Books:    &application.BookService{Books: books, Suggestions: suggestions, Votes: votes, Activities: activities},
 		Streaks:  &application.StreakService{Activities: activities},
 		// Session and OAuth-state cookies are Secure by default
