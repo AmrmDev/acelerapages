@@ -8,13 +8,19 @@ import (
 )
 
 // Config holds the runtime configuration, read from environment variables.
-// Secrets are never hardcoded: JWT_SECRET and DATABASE_URL are required,
-// and there is no default database password anywhere in the repo
-// (issue #44) — local setup generates one per developer (make setup).
+// Secrets are never hardcoded: JWT_SECRET, OAUTH_STATE_SECRET and
+// DATABASE_URL are required. Both HMAC secrets must be at least 32 bytes
+// (issues #29, #33) and there is no default database password anywhere in
+// the repo (issue #44) — local setup generates one per developer (make setup).
 type Config struct {
 	DatabaseURL string
 	JWTSecret   string
-	Port        string
+	// OAuthStateSecret is the HMAC key for the Discord OAuth state
+	// parameter. It must be a dedicated secret, different from JWTSecret:
+	// reusing one key for two purposes means compromising either use
+	// compromises both (issue #33).
+	OAuthStateSecret string
+	Port             string
 	// CookieSecure sets the Secure flag on the session and OAuth-state
 	// cookies (issue #30). True by default; set COOKIE_SECURE=false only
 	// for plain-HTTP local development.
@@ -29,8 +35,33 @@ func DatabaseURL() string {
 	return os.Getenv("DATABASE_URL")
 }
 
-// LoadConfig reads the environment. JWT_SECRET and DATABASE_URL have no
-// defaults and must be set.
+// minSecretBytes is the minimum length for HMAC secrets (issue #29).
+// A shorter secret can be brute-forced offline: the JWT signs a single
+// user_id claim and user ids are visible in the feed, so a weak secret
+// lets anyone forge a token for any user, including admins.
+const minSecretBytes = 32
+
+// devSecretPlaceholder is the JWT_SECRET value shipped in .env.example.
+// It must never be accepted anywhere, even if it one day grows past
+// minSecretBytes.
+const devSecretPlaceholder = "dev-only-change-me"
+
+// validateSecret rejects an HMAC secret that is missing, the documented
+// example placeholder, or too short to resist offline brute force.
+func validateSecret(name, value string) error {
+	switch {
+	case value == "":
+		return errors.New(name + " is required")
+	case value == devSecretPlaceholder:
+		return errors.New(name + " must not be the example placeholder")
+	case len(value) < minSecretBytes:
+		return errors.New(name + " must be at least 32 bytes (generate one with `openssl rand -base64 32`)")
+	}
+	return nil
+}
+
+// LoadConfig reads the environment. JWT_SECRET, OAUTH_STATE_SECRET and
+// DATABASE_URL have no defaults and must be set.
 func LoadConfig() (*Config, error) {
 	secure := true
 	if v := os.Getenv("COOKIE_SECURE"); v != "" {
@@ -41,13 +72,17 @@ func LoadConfig() (*Config, error) {
 		}
 	}
 	cfg := &Config{
-		DatabaseURL:  DatabaseURL(),
-		JWTSecret:    os.Getenv("JWT_SECRET"),
-		Port:         envOr("PORT", "8080"),
-		CookieSecure: secure,
+		DatabaseURL:      DatabaseURL(),
+		JWTSecret:        os.Getenv("JWT_SECRET"),
+		OAuthStateSecret: os.Getenv("OAUTH_STATE_SECRET"),
+		Port:             envOr("PORT", "8080"),
+		CookieSecure:     secure,
 	}
-	if cfg.JWTSecret == "" {
-		return nil, errors.New("JWT_SECRET is required")
+	if err := validateSecret("JWT_SECRET", cfg.JWTSecret); err != nil {
+		return nil, err
+	}
+	if err := validateSecret("OAUTH_STATE_SECRET", cfg.OAuthStateSecret); err != nil {
+		return nil, err
 	}
 	if cfg.DatabaseURL == "" {
 		return nil, errors.New("DATABASE_URL is required")

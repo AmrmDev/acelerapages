@@ -152,7 +152,7 @@ func TestRateLimitLoginPerIPAndRecovers(t *testing.T) {
 	}
 }
 
-func TestRateLimitUsesForwardedClientIP(t *testing.T) {
+func TestRateLimitIgnoresForgedFirstXFFEntry(t *testing.T) {
 	h, _ := limited(t, tiny)
 	req := func(xff string) int {
 		r := httptest.NewRequest(http.MethodGet, "/auth/discord/login", nil)
@@ -163,8 +163,28 @@ func TestRateLimitUsesForwardedClientIP(t *testing.T) {
 		return w.Code
 	}
 	req("200.1.1.1, 10.0.0.1")
-	if code := req("200.2.2.2, 10.0.0.1"); code != http.StatusOK {
-		t.Fatalf("different visitors behind the same proxy must not share a budget: got %d", code)
+	// Rotating only the first X-Forwarded-For entry must not buy a new
+	// budget: the first entry is whatever the client sent (issue #31).
+	// The last entry is written by the proxy nearest the app, so both
+	// requests share the "10.0.0.1" bucket.
+	if code := req("200.2.2.2, 10.0.0.1"); code != http.StatusTooManyRequests {
+		t.Fatalf("forged first X-Forwarded-For entry: want 429, got %d", code)
+	}
+}
+
+func TestRateLimitDistinctLastXFFEntriesHaveOwnBudgets(t *testing.T) {
+	h, _ := limited(t, tiny)
+	req := func(xff string) int {
+		r := httptest.NewRequest(http.MethodGet, "/auth/discord/login", nil)
+		r.RemoteAddr = "10.0.0.1:1"
+		r.Header.Set("X-Forwarded-For", xff)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	req("200.1.1.1, 10.0.0.1")
+	if code := req("200.1.1.1, 10.0.0.2"); code != http.StatusOK {
+		t.Fatalf("different last X-Forwarded-For entry: want 200, got %d", code)
 	}
 }
 

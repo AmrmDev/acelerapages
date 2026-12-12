@@ -30,7 +30,7 @@ type AuthService struct {
 	Users       UserRepository
 	Discord     DiscordClient
 	GuildID     string
-	StateSecret []byte // HMAC key for the OAuth state parameter.
+	StateSecret []byte // HMAC key for the OAuth state parameter. A dedicated secret (OAUTH_STATE_SECRET), never the JWT secret (issue #33).
 	Tokens      TokenIssuer
 	Now         func() time.Time // injectable clock; defaults to time.Now
 	// AdminDiscordIDs are the Discord user ids promoted to admin on login.

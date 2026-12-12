@@ -25,6 +25,16 @@ export const API_BASE = '/api';
 // this module in plain Node (for MOCK_SESSION_KEY), where it is undefined.
 export const USE_MOCKS = import.meta.env?.VITE_USE_MOCKS === 'true';
 
+// Issue #48: belt and braces next to the vite.config.ts build guard —
+// a production bundle must never talk to the in-memory fake API (fixed
+// demo token, demo admin user), even if it was built by a path that
+// skipped the config check.
+if (USE_MOCKS && import.meta.env.PROD) {
+  throw new Error(
+    'VITE_USE_MOCKS=true must never be set for production builds: the mock API serves fake data and a demo admin account.',
+  );
+}
+
 /** Key of the mock-mode session stand-in (see above). Not a credential store. */
 export const MOCK_SESSION_KEY = 'pages.mock-session';
 

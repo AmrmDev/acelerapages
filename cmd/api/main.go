@@ -50,7 +50,7 @@ func main() {
 			Users:           users,
 			Discord:         discord,
 			GuildID:         discordCfg.GuildID,
-			StateSecret:     []byte(cfg.JWTSecret),
+			StateSecret:     []byte(cfg.OAuthStateSecret),
 			Tokens:          tokens,
 			AdminDiscordIDs: discordCfg.AdminDiscordIDs,
 		},
