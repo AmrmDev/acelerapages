@@ -80,6 +80,7 @@ func TestLoadConfigRejectsShortOAuthStateSecret(t *testing.T) {
 }
 
 func TestLoadConfigAcceptsLongSecrets(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost/db")
 	t.Setenv("JWT_SECRET", strings.Repeat("j", 32))
 	t.Setenv("OAUTH_STATE_SECRET", strings.Repeat("o", 32))
 
