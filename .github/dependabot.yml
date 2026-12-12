@@ -1,0 +1,7 @@
+version: 2
+updates:
+  # Atualiza tag e digest das imagens do Dockerfile (#45)
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
