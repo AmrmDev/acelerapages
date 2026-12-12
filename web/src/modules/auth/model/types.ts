@@ -2,7 +2,8 @@
 export interface User {
   id: string;
   name: string;
-  discord_id: string;
+  // No discord_id: the API does not expose it in public profiles
+  // (issue #47) — the front only needs the username and avatar.
   discord_username: string;
   bio: string;
   photo_url: string;
@@ -14,8 +15,10 @@ export interface User {
   created_at: string;
 }
 
-/** GET /auth/discord/callback response. */
+/**
+ * GET /auth/discord/callback response. No token: the session lives in an
+ * HttpOnly cookie the API sets (issue #30), never in the JSON body.
+ */
 export interface LoginResponse {
   user: User;
-  token: string;
 }

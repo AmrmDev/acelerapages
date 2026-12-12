@@ -8,8 +8,9 @@ import (
 )
 
 // NewServer wires all routes. Public routes: health, auth, book of the
-// week. Everything else requires a Bearer token. Every request goes
-// through RateLimit (body size cap and per-person request budget).
+// week. Everything else requires a session (HttpOnly cookie, or a Bearer
+// token for scripts and curl). Every request goes through RateLimit
+// (body size cap and per-person request budget).
 func NewServer(h *Handler, tokens application.TokenIssuer) http.Handler {
 	mux := http.NewServeMux()
 
@@ -20,9 +21,11 @@ func NewServer(h *Handler, tokens application.TokenIssuer) http.Handler {
 
 	mux.HandleFunc("GET /auth/discord/login", h.DiscordLogin)
 	mux.HandleFunc("GET /auth/discord/callback", h.DiscordCallback)
+	mux.HandleFunc("POST /auth/logout", h.Logout)
 	mux.HandleFunc("GET /book-of-the-week", h.BookOfTheWeek)
 
 	// Authenticated routes.
+	mux.Handle("GET /auth/session", requireAuth(tokens, h.Session))
 	mux.Handle("GET /me", requireAuth(tokens, h.GetMe))
 	mux.Handle("PATCH /me", requireAuth(tokens, h.UpdateMe))
 	mux.Handle("GET /users/{id}", requireAuth(tokens, h.GetUser))

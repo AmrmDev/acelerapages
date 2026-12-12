@@ -165,12 +165,21 @@ func RateLimit(limits Limits, tokens application.TokenIssuer, now func() time.Ti
 	}
 }
 
-// userFromToken returns the user id of a valid Bearer token, or "".
-// Invalid tokens fall back to the IP budget; the route itself still
-// answers 401 as before.
+// userFromToken returns the user id of a valid session token, or "".
+// It accepts the session cookie (issue #30) and, for scripts and curl,
+// a Bearer token. Invalid tokens fall back to the IP budget; the route
+// itself still answers 401 as before.
 func userFromToken(r *http.Request, tokens application.TokenIssuer) string {
+	if tokens == nil {
+		return ""
+	}
+	if token := sessionToken(r); token != "" {
+		if id, err := tokens.Parse(token); err == nil {
+			return id
+		}
+	}
 	auth := r.Header.Get("Authorization")
-	if tokens == nil || !strings.HasPrefix(auth, "Bearer ") {
+	if !strings.HasPrefix(auth, "Bearer ") {
 		return ""
 	}
 	id, err := tokens.Parse(strings.TrimPrefix(auth, "Bearer "))

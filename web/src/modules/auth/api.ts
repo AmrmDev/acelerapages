@@ -45,3 +45,32 @@ export function completeDiscordLogin(code: string, state: string) {
   const q = new URLSearchParams({ code, state });
   return http.get<LoginResponse>(`/auth/discord/callback?${q}`);
 }
+
+/**
+ * Asks the API whether this browser holds a valid session (GET
+ * /auth/session). The session lives in an HttpOnly cookie the JS cannot
+ * read (issue #30), so on load the app asks instead of guessing. Any
+ * failure — 401, offline, API down — counts as "no session".
+ */
+export async function checkSession(): Promise<boolean> {
+  try {
+    await http.get<{ user_id: string }>('/auth/session');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Ends the session: the API clears the session cookie (POST /auth/logout).
+ * Best-effort — the caller flips the local state either way, so a failed
+ * request (offline, API down) never leaves the app thinking it is still
+ * logged in.
+ */
+export async function logoutSession(): Promise<void> {
+  try {
+    await http.post<void>('/auth/logout', undefined);
+  } catch {
+    // The cookie is already gone or unreachable; nothing to do.
+  }
+}

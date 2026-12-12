@@ -50,7 +50,7 @@ web/
       Layout.tsx            # header (avatar + chama do streak), nav, container
     shared/
       api/
-        client.ts           # fetch com baseURL, Bearer token, JSON, 401 → logout
+        client.ts           # fetch com baseURL, cookie de sessão (credentials: include), JSON, 401 → logout
         errors.ts           # ApiError + mapa status/mensagem (espelha writeError)
       ui/                   # Button, Card, Avatar, Input, Textarea, Tabs, Badge, EmptyState, Spinner
       lib/                  # formatDate, cn() (classes Tailwind), week.ts (ISO week)
@@ -167,8 +167,8 @@ O fluxo do backend continua igual (state assinado, troca do code, checagem do se
 
 1. `LoginPage` navega para `API/auth/discord/login` → a API redireciona (302) para o Discord com o state assinado.
 2. O Discord devolve o navegador para **`FRONT/auth/callback?code=...&state=...`**.
-3. `AuthCallbackPage` chama `GET /auth/discord/callback?code=...&state=...` na API via fetch e recebe o JSON `{user, token}` que ela já devolve hoje.
-4. O front guarda o token e manda `Authorization: Bearer` nas chamadas, como o README descreve.
+3. `AuthCallbackPage` chama `GET /auth/discord/callback?code=...&state=...` na API via fetch e recebe o JSON `{user}`; a sessão vem num cookie HttpOnly que a API define (issue #30).
+4. O navegador envia o cookie de sessão em cada chamada (`credentials: 'include'`), como o README descreve.
 
 Para isso, `DISCORD_REDIRECT_URI` (e o Redirect cadastrado no app do Discord) passa a ser a URL do front: `http://localhost:5173/auth/callback` em dev. A API usa esse mesmo valor tanto no link de autorização quanto na troca do code, então tudo continua consistente. **Ponto para o time confirmar**: o README hoje orienta usar a URL da API nesse campo.
 
@@ -217,7 +217,7 @@ Coisas que apareceram ao mapear as telas do discovery contra a API. Ficam aqui s
 ## Perguntas abertas
 
 1. Ok apontar `DISCORD_REDIRECT_URI` para a rota `/auth/callback` do front (só configuração)?
-2. Token em `localStorage` (a API devolve o JWT no JSON do callback) — ok para o MVP?
+2. ~~Token em `localStorage` (a API devolve o JWT no JSON do callback) — ok para o MVP?~~ Decidido: não — a sessão vive num cookie HttpOnly emitido pela API (issue #30); o front nunca guarda o token.
 3. shadcn/ui como base de `shared/ui`, ou componentes 100% próprios?
 4. `web/` no mesmo repositório (como o README já prevê) — confirmar.
 5. React + Vite em vez de Next.js — o README deixa as duas opções abertas.

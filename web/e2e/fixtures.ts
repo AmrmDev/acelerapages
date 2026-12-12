@@ -1,4 +1,5 @@
 import { test as base, expect } from '@playwright/test';
+import { MOCK_SESSION_KEY } from '../src/shared/api/client';
 import { MOCK_TOKEN, createMockApi } from '../src/shared/api/mock';
 
 export type Call = { method: string; path: string; status: number; body: unknown };
@@ -78,9 +79,11 @@ export const test = base.extend<{ api: FakeApi; loggedIn: void }>({
   },
 
   // A session artifact instead of a login: QA never types credentials.
+  // The session lives in a cookie the JS cannot read (issue #30); in mock
+  // mode the client keeps its stand-in in sessionStorage (client.ts).
   loggedIn: async ({ page, api }, use) => {
     void api; // the interception must exist before the first request
-    await page.addInitScript((t) => localStorage.setItem('pages.token', t), MOCK_TOKEN);
+    await page.addInitScript(([k, t]) => sessionStorage.setItem(k, t), [MOCK_SESSION_KEY, MOCK_TOKEN]);
     await use();
   },
 });

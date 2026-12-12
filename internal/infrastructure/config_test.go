@@ -5,12 +5,14 @@ import (
 	"testing"
 )
 
-func TestDatabaseURLDoesNotRequireAPISecrets(t *testing.T) {
+// Issue #44: there is no default database URL (and no known password)
+// anywhere in the repo. Without DATABASE_URL the value is empty and
+// LoadConfig refuses to start.
+func TestDatabaseURLHasNoDefault(t *testing.T) {
 	t.Setenv("DATABASE_URL", "")
-	t.Setenv("JWT_SECRET", "")
 
-	if got := DatabaseURL(); got != defaultDatabaseURL {
-		t.Fatalf("DatabaseURL() = %q, want local default %q", got, defaultDatabaseURL)
+	if got := DatabaseURL(); got != "" {
+		t.Fatalf("DatabaseURL() = %q, want empty without DATABASE_URL", got)
 	}
 }
 
@@ -24,9 +26,20 @@ func TestDatabaseURLUsesEnvironment(t *testing.T) {
 
 func TestLoadConfigStillRequiresJWTSecret(t *testing.T) {
 	t.Setenv("JWT_SECRET", "")
+	t.Setenv("DATABASE_URL", "postgres://localhost/db")
 
 	if _, err := LoadConfig(); err == nil {
 		t.Fatal("LoadConfig() error = nil, want JWT_SECRET required")
+	}
+}
+
+func TestLoadConfigRequiresDatabaseURL(t *testing.T) {
+	t.Setenv("JWT_SECRET", strings.Repeat("j", 32))
+	t.Setenv("OAUTH_STATE_SECRET", strings.Repeat("o", 32))
+	t.Setenv("DATABASE_URL", "")
+
+	if _, err := LoadConfig(); err == nil {
+		t.Fatal("LoadConfig() error = nil, want DATABASE_URL required")
 	}
 }
 
@@ -67,6 +80,7 @@ func TestLoadConfigRejectsShortOAuthStateSecret(t *testing.T) {
 }
 
 func TestLoadConfigAcceptsLongSecrets(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost/db")
 	t.Setenv("JWT_SECRET", strings.Repeat("j", 32))
 	t.Setenv("OAUTH_STATE_SECRET", strings.Repeat("o", 32))
 
@@ -79,6 +93,47 @@ func TestLoadConfigAcceptsLongSecrets(t *testing.T) {
 	}
 	if cfg.OAuthStateSecret != strings.Repeat("o", 32) {
 		t.Fatalf("OAuthStateSecret = %q, want 32 o's", cfg.OAuthStateSecret)
+	}
+}
+
+func TestLoadConfigCookieSecureDefaultsToTrue(t *testing.T) {
+	t.Setenv("JWT_SECRET", strings.Repeat("j", 32))
+	t.Setenv("OAUTH_STATE_SECRET", strings.Repeat("o", 32))
+	t.Setenv("DATABASE_URL", "postgres://localhost/db")
+	t.Setenv("COOKIE_SECURE", "")
+
+	cfg, err := LoadConfig()
+	if err != nil {
+		t.Fatalf("LoadConfig() error = %v", err)
+	}
+	if !cfg.CookieSecure {
+		t.Fatal("CookieSecure = false, want true by default")
+	}
+}
+
+func TestLoadConfigCookieSecureCanBeDisabled(t *testing.T) {
+	t.Setenv("JWT_SECRET", strings.Repeat("j", 32))
+	t.Setenv("OAUTH_STATE_SECRET", strings.Repeat("o", 32))
+	t.Setenv("DATABASE_URL", "postgres://localhost/db")
+	t.Setenv("COOKIE_SECURE", "false")
+
+	cfg, err := LoadConfig()
+	if err != nil {
+		t.Fatalf("LoadConfig() error = %v", err)
+	}
+	if cfg.CookieSecure {
+		t.Fatal("CookieSecure = true, want false with COOKIE_SECURE=false")
+	}
+}
+
+func TestLoadConfigCookieSecureRejectsGarbage(t *testing.T) {
+	t.Setenv("JWT_SECRET", strings.Repeat("j", 32))
+	t.Setenv("OAUTH_STATE_SECRET", strings.Repeat("o", 32))
+	t.Setenv("DATABASE_URL", "postgres://localhost/db")
+	t.Setenv("COOKIE_SECURE", "maybe")
+
+	if _, err := LoadConfig(); err == nil {
+		t.Fatal("LoadConfig() error = nil, want COOKIE_SECURE validation")
 	}
 }
 

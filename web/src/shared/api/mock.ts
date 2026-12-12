@@ -52,7 +52,6 @@ export function createMockApi({ latency = true }: { latency?: boolean } = {}) {
     { id: 'u-7', name: 'Lucas Nogueira', discord_username: 'lucasnog' },
   ].map((u, i) => ({
     ...u,
-    discord_id: String(100000 + i),
     bio: i === 0 ? 'Front-end no AceleraDev. Lendo um clássico por mês.' : '',
     photo_url: avatar(i),
     instagram: '',
@@ -262,8 +261,11 @@ export function createMockApi({ latency = true }: { latency?: boolean } = {}) {
     // public routes
     if (route === 'GET /auth/discord/callback') {
       if (blank(q.get('code'))) return VALIDATION();
+      // Unlike the real API, the mock returns the token: the client uses
+      // it as the mock-mode stand-in for the session cookie (client.ts).
       return ok({ user: users[0], token: MOCK_TOKEN });
     }
+    if (route === 'POST /auth/logout') return ok({});
     if (route === 'GET /book-of-the-week') {
       const list = listSuggestions(week);
       const top = list[0] && list[0].vote_count > 0 ? list[0] : null;
@@ -273,6 +275,8 @@ export function createMockApi({ latency = true }: { latency?: boolean } = {}) {
     // everything else requires the Bearer token
     if (token !== MOCK_TOKEN) return fail(401, 'unauthorized');
     const me = ME_ID;
+
+    if (route === 'GET /auth/session') return ok({ user_id: me });
 
     if (route === 'GET /me') return ok(profile(me));
     if (route === 'PATCH /me') {

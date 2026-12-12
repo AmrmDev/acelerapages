@@ -20,17 +20,24 @@ func userIDFromContext(ctx context.Context) (string, bool) {
 	return id, ok
 }
 
-// AuthMiddleware validates the Bearer token and stores the user id in the
-// request context. Missing or invalid tokens get 401.
+// AuthMiddleware validates the session and stores the user id in the
+// request context. The token comes from the HttpOnly session cookie
+// (issue #30); Authorization: Bearer is still accepted for scripts and
+// curl. Missing or invalid tokens get 401.
 func AuthMiddleware(tokens application.TokenIssuer) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			auth := r.Header.Get("Authorization")
-			if !strings.HasPrefix(auth, "Bearer ") {
+			token := sessionToken(r)
+			if token == "" {
+				if auth := r.Header.Get("Authorization"); strings.HasPrefix(auth, "Bearer ") {
+					token = strings.TrimPrefix(auth, "Bearer ")
+				}
+			}
+			if token == "" {
 				writeError(w, domain.ErrUnauthorized)
 				return
 			}
-			userID, err := tokens.Parse(strings.TrimPrefix(auth, "Bearer "))
+			userID, err := tokens.Parse(token)
 			if err != nil {
 				writeError(w, domain.ErrUnauthorized)
 				return

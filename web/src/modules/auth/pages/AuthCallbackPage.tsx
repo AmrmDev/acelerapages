@@ -66,7 +66,8 @@ function failureOf(err: unknown): Failure {
 /**
  * Discord sends the browser here (DISCORD_REDIRECT_URI) with ?code&state.
  * The front hands both to the API's existing callback, which checks the
- * guild membership and answers {user, token}.
+ * guild membership and sets the session cookie. The answer carries only
+ * the user — the token never reaches JavaScript (issue #30).
  */
 export function AuthCallbackPage() {
   const [params] = useSearchParams();
@@ -83,8 +84,8 @@ export function AuthCallbackPage() {
     if (params.get('error')) return setFailure('cancelled'); // e.g. access_denied
     if (!code || !state) return setFailure('bad-link');
     completeDiscordLogin(code, state)
-      .then(({ token }) => {
-        signIn(token);
+      .then(() => {
+        signIn();
         navigate(takeReturnPath(), { replace: true });
       })
       .catch((err) => setFailure(failureOf(err)));
