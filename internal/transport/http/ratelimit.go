@@ -180,13 +180,32 @@ func userFromToken(r *http.Request, tokens application.TokenIssuer) string {
 	return id
 }
 
-// clientIP is the visitor's address. In production the browser talks to
-// Vercel, which rewrites /api to Railway and sets X-Forwarded-For with the
-// real client first; locally there is no proxy and RemoteAddr is used.
+// clientIP is the visitor's address, used as the rate-limit key for
+// requests without a (valid) login.
+//
+// Trust model (issue #31): X-Forwarded-For is a list every proxy appends
+// to, so the FIRST entry is whatever the client sent and cannot be
+// trusted — anyone talking directly to the Railway domain could rotate
+// it and get a fresh rate-limit bucket per request, bypassing the auth
+// budget (20/min) entirely. The LAST entry is written by the proxy
+// nearest the app (Railway's edge), so it is the only entry the client
+// cannot forge; that is the one we use.
+//
+// Trade-off: requests arriving via the Vercel rewrite carry
+// "client-ip, vercel-egress-ip", so the last entry groups all visitors
+// behind the same Vercel egress IP into one bucket. That is acceptable
+// here because logged-in traffic is keyed by user id (not IP) and the
+// unauthenticated budgets (reads 300/min, auth 20/min) have headroom
+// for this community — and the alternative (first entry) lets anyone
+// bypass the limiter entirely. Locally, with no proxy, RemoteAddr is
+// used.
 func clientIP(r *http.Request) string {
 	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		if first := strings.TrimSpace(strings.Split(xff, ",")[0]); first != "" {
-			return first
+		parts := strings.Split(xff, ",")
+		for i := len(parts) - 1; i >= 0; i-- {
+			if last := strings.TrimSpace(parts[i]); last != "" {
+				return last
+			}
 		}
 	}
 	if ip := strings.TrimSpace(r.Header.Get("X-Real-IP")); ip != "" {

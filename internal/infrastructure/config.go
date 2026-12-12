@@ -7,11 +7,17 @@ import (
 )
 
 // Config holds the runtime configuration, read from environment variables.
-// Secrets are never hardcoded: JWT_SECRET is required.
+// Secrets are never hardcoded: JWT_SECRET and OAUTH_STATE_SECRET are
+// required and must be at least 32 bytes (issues #29, #33).
 type Config struct {
 	DatabaseURL string
 	JWTSecret   string
-	Port        string
+	// OAuthStateSecret is the HMAC key for the Discord OAuth state
+	// parameter. It must be a dedicated secret, different from JWTSecret:
+	// reusing one key for two purposes means compromising either use
+	// compromises both (issue #33).
+	OAuthStateSecret string
+	Port             string
 }
 
 // defaultDatabaseURL matches docker-compose.yml for local development only.
@@ -25,16 +31,46 @@ func DatabaseURL() string {
 	return envOr("DATABASE_URL", defaultDatabaseURL)
 }
 
+// minSecretBytes is the minimum length for HMAC secrets (issue #29).
+// A shorter secret can be brute-forced offline: the JWT signs a single
+// user_id claim and user ids are visible in the feed, so a weak secret
+// lets anyone forge a token for any user, including admins.
+const minSecretBytes = 32
+
+// devSecretPlaceholder is the JWT_SECRET value shipped in .env.example.
+// It must never be accepted anywhere, even if it one day grows past
+// minSecretBytes.
+const devSecretPlaceholder = "dev-only-change-me"
+
+// validateSecret rejects an HMAC secret that is missing, the documented
+// example placeholder, or too short to resist offline brute force.
+func validateSecret(name, value string) error {
+	switch {
+	case value == "":
+		return errors.New(name + " is required")
+	case value == devSecretPlaceholder:
+		return errors.New(name + " must not be the example placeholder")
+	case len(value) < minSecretBytes:
+		return errors.New(name + " must be at least 32 bytes (generate one with `openssl rand -base64 32`)")
+	}
+	return nil
+}
+
 // LoadConfig reads the environment. Defaults match docker-compose.yml for
-// local development; JWT_SECRET has no default and must be set.
+// local development; JWT_SECRET and OAUTH_STATE_SECRET have no default
+// and must be set, each at least 32 bytes.
 func LoadConfig() (*Config, error) {
 	cfg := &Config{
-		DatabaseURL: DatabaseURL(),
-		JWTSecret:   os.Getenv("JWT_SECRET"),
-		Port:        envOr("PORT", "8080"),
+		DatabaseURL:      DatabaseURL(),
+		JWTSecret:        os.Getenv("JWT_SECRET"),
+		OAuthStateSecret: os.Getenv("OAUTH_STATE_SECRET"),
+		Port:             envOr("PORT", "8080"),
 	}
-	if cfg.JWTSecret == "" {
-		return nil, errors.New("JWT_SECRET is required")
+	if err := validateSecret("JWT_SECRET", cfg.JWTSecret); err != nil {
+		return nil, err
+	}
+	if err := validateSecret("OAUTH_STATE_SECRET", cfg.OAuthStateSecret); err != nil {
+		return nil, err
 	}
 	return cfg, nil
 }

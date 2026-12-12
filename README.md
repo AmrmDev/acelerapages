@@ -212,7 +212,8 @@ Copie `.env.example` para `.env` e nunca commite o `.env` com segredos reais.
 | Variável | Para que serve |
 | -------- | -------------- |
 | `DATABASE_URL` | Postgres (local: `postgres://acelerapages:acelerapages@localhost:5432/acelerapages`) |
-| `JWT_SECRET` | Segredo do JWT — troque por um aleatório seu |
+| `JWT_SECRET` | Segredo do JWT — aleatório seu, com ao menos 32 bytes (a API recusa valores mais curtos no boot) |
+| `OAUTH_STATE_SECRET` | Segredo separado do JWT para assinar o `state` do login Discord — aleatório seu, com ao menos 32 bytes, e diferente do `JWT_SECRET` |
 | `DISCORD_CLIENT_ID` | App do Discord |
 | `DISCORD_CLIENT_SECRET` | App do Discord |
 | `DISCORD_REDIRECT_URI` | Callback do front, ex.: `http://localhost:5173/auth/callback` (produção: `https://www.aclrpages.com/auth/callback`) |
@@ -279,7 +280,7 @@ cd web
 npm run dev:mock   # API falsa em memória (mesmas rotas, JSON e regras)
 ```
 
-O login é simulado e os dados são de exemplo; tudo volta ao estado inicial ao recarregar a página. Em produção, `VITE_USE_MOCKS` precisa ficar **sem setar** — se ligada, o front fala com a API falsa em vez da real.
+O login é simulado e os dados são de exemplo; tudo volta ao estado inicial ao recarregar a página. Em produção, `VITE_USE_MOCKS` precisa ficar **sem setar** — se ligada, o front fala com a API falsa em vez da real. O build de produção falha se ela estiver ligada (issue #48): o mock serve dados falsos e um usuário de demonstração com papel de admin.
 
 ### Make no Windows
 
@@ -295,7 +296,8 @@ O backend e o Postgres ficam no Railway (plano Free) e o front na Vercel. O fron
 2. Add → Database → PostgreSQL (single-node no Free).
 3. Variáveis do serviço da API (só nomes; valores nunca vão para o git):
    - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (rede privada, sem TLS);
-   - `JWT_SECRET` — segredo aleatório seu;
+   - `JWT_SECRET` — segredo aleatório seu (ao menos 32 bytes; a API não sobe com valor mais curto);
+   - `OAUTH_STATE_SECRET` — segredo aleatório seu, diferente do `JWT_SECRET` (ao menos 32 bytes; a API não sobe sem ele);
    - `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `DISCORD_GUILD_ID`;
    - `DISCORD_REDIRECT_URI` = `https://www.aclrpages.com/auth/callback`;
    - `ADMIN_DISCORD_IDS` — ids separados por vírgula (pode ficar vazio);
