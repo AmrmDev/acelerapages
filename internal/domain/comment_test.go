@@ -12,11 +12,11 @@ func TestPostCommentValidate(t *testing.T) {
 	}
 
 	for name, c := range map[string]*PostComment{
-		"vazio":         {PostID: "p1", AuthorID: "u1", Body: "   "},
-		"longo demais":  {PostID: "p1", AuthorID: "u1", Body: strings.Repeat("a", MaxCommentBody+1)},
-		"sem post":      {PostID: "", AuthorID: "u1", Body: "ok"},
-		"sem autor":     {PostID: "p1", AuthorID: "", Body: "ok"},
-		"só espaços":    {PostID: "p1", AuthorID: "u1", Body: "\n\t "},
+		"vazio":        {PostID: "p1", AuthorID: "u1", Body: "   "},
+		"longo demais": {PostID: "p1", AuthorID: "u1", Body: strings.Repeat("a", MaxCommentBody+1)},
+		"sem post":     {PostID: "", AuthorID: "u1", Body: "ok"},
+		"sem autor":    {PostID: "p1", AuthorID: "", Body: "ok"},
+		"só espaços":   {PostID: "p1", AuthorID: "u1", Body: "\n\t "},
 	} {
 		if err := c.Validate(); err != ErrValidation {
 			t.Fatalf("%s: Validate = %v, queria ErrValidation", name, err)

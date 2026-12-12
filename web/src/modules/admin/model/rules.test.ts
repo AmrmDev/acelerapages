@@ -17,6 +17,9 @@ const post = (id: string, user: string, at: string): Post => ({
   page: 1,
   chapter: '',
   created_at: at,
+  like_count: 0,
+  comment_count: 0,
+  liked_by_me: false,
 });
 const sug = (votes: number, book: Partial<Book> = {}): Suggestion => ({
   id: `s${votes}`,
