@@ -13,7 +13,8 @@ import (
 // token for scripts and curl). Every request goes through RateLimit (body
 // size cap and per-person request budget), and RequestLog wraps it from the
 // outside so every request — including rate-limited ones — gets one JSON
-// log line.
+// log line. SecurityHeaders is outermost so every response, including
+// errors from inner middleware, carries the security headers (issue #32).
 func NewServer(h *Handler, tokens application.TokenIssuer, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 
@@ -45,5 +46,5 @@ func NewServer(h *Handler, tokens application.TokenIssuer, logger *slog.Logger) 
 	mux.Handle("POST /votes", requireAuth(tokens, h.Vote))
 	mux.Handle("GET /streak/me", requireAuth(tokens, h.GetMyStreak))
 
-	return RequestLog(logger, tokens)(RateLimit(DefaultLimits, tokens, nil)(mux))
+	return SecurityHeaders(RequestLog(logger, tokens)(RateLimit(DefaultLimits, tokens, nil)(mux)))
 }

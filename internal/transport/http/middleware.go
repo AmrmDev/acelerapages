@@ -55,6 +55,27 @@ func requireAuth(tokens application.TokenIssuer, h http.HandlerFunc) http.Handle
 	return AuthMiddleware(tokens)(h)
 }
 
+// SecurityHeaders sets the security headers every API response carries
+// (issue #32). The API only serves JSON (plus the Discord login redirect),
+// never HTML, so the CSP is the strictest one that fits: nothing may load
+// from an API response, and no page may frame it. That is defense in depth
+// for the day a JSON field is ever rendered as HTML by a browser sniffing
+// the content type — which X-Content-Type-Options also forbids.
+// Referrer-Policy: no-referrer keeps the API URL (the OAuth callback path
+// included) out of any Referer header a browser might send onward.
+// HSTS is not set here: TLS terminates at Railway/Vercel, which already
+// send Strict-Transport-Security.
+func SecurityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		next.ServeHTTP(w, r)
+	})
+}
+
 // statusWriter captures the status code of the response. status stays 0
 // until the handler writes: a handler that only calls Write answers 200,
 // and one that writes nothing at all still gets a 200 from net/http, so
