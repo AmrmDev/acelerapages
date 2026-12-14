@@ -150,3 +150,52 @@ func TestRequestLogRecordsRateLimitedRequests(t *testing.T) {
 		t.Fatalf("429 request: want user_id u1 in the log, got %v", last["user_id"])
 	}
 }
+
+// wantSecurityHeaders is the exact header set SecurityHeaders must send on
+// every API response (issue #32).
+var wantSecurityHeaders = map[string]string{
+	"Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+	"X-Content-Type-Options":  "nosniff",
+	"X-Frame-Options":         "DENY",
+	"Referrer-Policy":         "no-referrer",
+}
+
+func assertSecurityHeaders(t *testing.T, w *httptest.ResponseRecorder) {
+	t.Helper()
+	for name, want := range wantSecurityHeaders {
+		if got := w.Header().Get(name); got != want {
+			t.Errorf("%s: want %q, got %q", name, want, got)
+		}
+	}
+}
+
+func TestSecurityHeadersOnSuccessAndErrorResponses(t *testing.T) {
+	for _, status := range []int{http.StatusOK, http.StatusUnauthorized, http.StatusTooManyRequests, http.StatusFound} {
+		inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(`{"ok":true}`))
+		})
+		w := httptest.NewRecorder()
+		SecurityHeaders(inner).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/feed", nil))
+
+		if w.Code != status {
+			t.Fatalf("status %d: got %d", status, w.Code)
+		}
+		assertSecurityHeaders(t, w)
+		if got := w.Header().Get("Content-Type"); got != "application/json" {
+			t.Fatalf("status %d: Content-Type overwritten, got %q", status, got)
+		}
+	}
+}
+
+// The headers must reach real routes through NewServer, including public
+// ones and auth failures — SecurityHeaders wraps the whole mux.
+func TestSecurityHeadersThroughNewServer(t *testing.T) {
+	srv := NewServer(newTestHandler(), fakeTokens{}, nil)
+	for _, target := range []string{"/health", "/auth/session", "/no-such-route"} {
+		w := httptest.NewRecorder()
+		srv.ServeHTTP(w, httptest.NewRequest(http.MethodGet, target, nil))
+		assertSecurityHeaders(t, w)
+	}
+}

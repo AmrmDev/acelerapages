@@ -8,12 +8,8 @@
     <link rel="icon" href="/pages-icon-transparent.png" type="image/png" sizes="any" />
     <link rel="apple-touch-icon" href="/pages-icon-preview-141414.png" />
     <title>Pages — o clube do livro do AceleraDev</title>
-    <script>
-      // Apply the saved theme before paint to avoid a flash.
-      try {
-        if (localStorage.getItem('pages.theme') === 'light') document.documentElement.classList.remove('dark');
-      } catch {}
-    </script>
+    <!-- External (not inline) so CSP script-src can stay 'self' (issue #32). -->
+    <script src="/theme-init.js"></script>
       <!-- Open Library: real book covers and suggestions (open the connections early). -->
     <link rel="preconnect" href="https://covers.openlibrary.org" />
     <link rel="dns-prefetch" href="https://openlibrary.org" />
