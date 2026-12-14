@@ -53,3 +53,43 @@ func TestProfileReturnsLookupError(t *testing.T) {
 		t.Fatalf("UpdateProfile: err = %v, want the lookup error", err)
 	}
 }
+
+// fakeProfileBooks knows exactly one book.
+type fakeProfileBooks struct{ knownID string }
+
+func (f *fakeProfileBooks) FindByID(_ context.Context, id string) (*domain.Book, error) {
+	if id == f.knownID {
+		return &domain.Book{ID: id, Title: "Duna", Author: "Frank Herbert"}, nil
+	}
+	return nil, domain.ErrBookNotFound
+}
+
+func (f *fakeProfileBooks) FindByTitleAuthor(_ context.Context, _, _ string) (*domain.Book, error) {
+	return nil, domain.ErrBookNotFound
+}
+
+func (f *fakeProfileBooks) Create(_ context.Context, _ *domain.Book) error { return nil }
+
+func TestUpdateProfileCurrentlyReadingValidation(t *testing.T) {
+	ctx := context.Background()
+	users := &fakeUsers{byDiscord: map[string]*domain.User{}}
+	u := &domain.User{Name: "Ana", DiscordID: "1"}
+	if err := users.Create(ctx, u); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	known := "11111111-2222-4333-8444-555555555555"
+	s := &ProfileService{Users: users, Books: &fakeProfileBooks{knownID: known}}
+
+	malformed := "nao-e-uuid"
+	if _, err := s.UpdateProfile(ctx, u.ID, UpdateProfileInput{CurrentlyReadingBookID: &malformed}); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("id malformado: esperava ErrValidation, veio %v", err)
+	}
+	missing := "99999999-8888-4777-8666-555555555555"
+	if _, err := s.UpdateProfile(ctx, u.ID, UpdateProfileInput{CurrentlyReadingBookID: &missing}); !errors.Is(err, domain.ErrValidation) {
+		t.Fatalf("livro inexistente: esperava ErrValidation, veio %v", err)
+	}
+	got, err := s.UpdateProfile(ctx, u.ID, UpdateProfileInput{CurrentlyReadingBookID: &known})
+	if err != nil || got.CurrentlyReadingBookID == nil || *got.CurrentlyReadingBookID != known {
+		t.Fatalf("livro existente devia passar: %+v, %v", got, err)
+	}
+}

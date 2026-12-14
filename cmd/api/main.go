@@ -58,7 +58,7 @@ func main() {
 			Tokens:          tokens,
 			AdminDiscordIDs: discordCfg.AdminDiscordIDs,
 		},
-		Profiles: &application.ProfileService{Users: users, Posts: posts, Activities: activities},
+		Profiles: &application.ProfileService{Users: users, Books: books, Posts: posts, Activities: activities},
 		Posts:    &application.PostService{Posts: posts, Books: books, Activities: activities, Users: users, Comments: comments, Likes: postLikes},
 		Books:    &application.BookService{Books: books, Suggestions: suggestions, Votes: votes, Activities: activities},
 		Streaks:  &application.StreakService{Activities: activities},
