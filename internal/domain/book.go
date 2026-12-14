@@ -24,5 +24,8 @@ func (b *Book) Validate() error {
 	if strings.TrimSpace(b.Title) == "" || strings.TrimSpace(b.Author) == "" {
 		return ErrValidation
 	}
+	if !validHTTPSURL(b.CoverURL) || !validHTTPSURL(b.PDFURL) {
+		return ErrValidation
+	}
 	return nil
 }

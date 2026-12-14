@@ -2,14 +2,21 @@ package application
 
 import (
 	"context"
+	"errors"
+	"regexp"
 	"time"
 
 	"github.com/AmrmDev/acelerapages/internal/domain"
 )
 
+// uuidPattern matches the canonical UUID shape the database generates
+// for book ids.
+var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
 // ProfileService reads and updates user profiles.
 type ProfileService struct {
 	Users      UserRepository
+	Books      BookRepository
 	Posts      PostRepository
 	Activities ActivityRepository
 	Now        func() time.Time
@@ -82,6 +89,20 @@ func (s *ProfileService) UpdateProfile(ctx context.Context, userID string, in Up
 		user.Github = *in.Github
 	}
 	if in.CurrentlyReadingBookID != nil {
+		// A malformed or nonexistent book id is the caller's mistake,
+		// so it is a 400, not the 500 a foreign key violation used to
+		// produce (issue #34).
+		if !uuidPattern.MatchString(*in.CurrentlyReadingBookID) {
+			return nil, domain.ErrValidation
+		}
+		if s.Books != nil {
+			if _, err := s.Books.FindByID(ctx, *in.CurrentlyReadingBookID); err != nil {
+				if errors.Is(err, domain.ErrBookNotFound) {
+					return nil, domain.ErrValidation
+				}
+				return nil, err
+			}
+		}
 		user.CurrentlyReadingBookID = in.CurrentlyReadingBookID
 	}
 	user.UpdatedAt = s.now()

@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Role of a user in the community.
@@ -47,6 +48,12 @@ func (u *User) Validate() error {
 		return ErrValidation
 	}
 	if strings.TrimSpace(u.DiscordID) == "" {
+		return ErrValidation
+	}
+	if utf8.RuneCountInString(u.Bio) > 500 {
+		return ErrValidation
+	}
+	if !validHTTPSURL(u.PhotoURL) {
 		return ErrValidation
 	}
 	if !validHandle(instagramHandle, u.Instagram) ||
