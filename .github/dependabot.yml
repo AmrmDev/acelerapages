@@ -5,3 +5,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+
+  # Atualiza tag e digest do Postgres do compose
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly

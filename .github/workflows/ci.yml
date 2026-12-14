@@ -43,7 +43,8 @@ jobs:
     timeout-minutes: 8
     services:
       postgres:
-        image: postgres:16
+        # manter igual ao docker-compose.yml (o Dependabot não atualiza service container)
+        image: postgres:16.16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
         env:
           POSTGRES_USER: acelerapages
           POSTGRES_PASSWORD: acelerapages
