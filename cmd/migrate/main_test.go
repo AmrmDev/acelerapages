@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Roda só com TEST_DATABASE_URL (o job "Migrations" do CI sobe o Postgres 16).
+// Roda só com TEST_DATABASE_URL (o job "Migrations" do CI sobe o Postgres 19).
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
