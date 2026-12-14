@@ -78,7 +78,7 @@ func (s *PostService) resolveBook(ctx context.Context, in CreatePostInput) (*dom
 	if strings.TrimSpace(in.BookID) != "" {
 		book, err := s.Books.FindByID(ctx, in.BookID)
 		if err != nil {
-			return nil, domain.ErrBookNotFound
+			return nil, err
 		}
 		return book, nil
 	}

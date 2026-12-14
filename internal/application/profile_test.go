@@ -30,3 +30,26 @@ func TestUpdateProfileSocialHandles(t *testing.T) {
 		t.Fatalf("esperava ErrValidation, veio %v", err)
 	}
 }
+
+// brokenUsers fails every lookup by ID with a database error.
+type brokenUsers struct {
+	*fakeUsers
+	err error
+}
+
+func (f *brokenUsers) FindByID(_ context.Context, _ string) (*domain.User, error) {
+	return nil, f.err
+}
+
+func TestProfileReturnsLookupError(t *testing.T) {
+	ctx := context.Background()
+	dbErr := errors.New("connection refused")
+	s := &ProfileService{Users: &brokenUsers{err: dbErr}}
+
+	if _, err := s.GetProfile(ctx, "u1"); !errors.Is(err, dbErr) {
+		t.Fatalf("GetProfile: err = %v, want the lookup error", err)
+	}
+	if _, err := s.UpdateProfile(ctx, "u1", UpdateProfileInput{}); !errors.Is(err, dbErr) {
+		t.Fatalf("UpdateProfile: err = %v, want the lookup error", err)
+	}
+}
