@@ -175,7 +175,7 @@ Todas as respostas de erro são `{"error": "<mensagem>"}`.
 
 ## Modelo de dados
 
-Postgres 16. Arquitetura limpa: `internal/domain` (regras puras), `internal/application` (casos de uso), `internal/infrastructure` (Bun ORM sobre pgx + `database/sql`), `internal/transport/http` (handlers).
+PostgreSQL. Arquitetura limpa: `internal/domain` (regras puras), `internal/application` (casos de uso), `internal/infrastructure` (Bun ORM sobre pgx + `database/sql`), `internal/transport/http` (handlers).
 
 | Tabela | Campos principais | Constraints |
 | ------ | ----------------- | ----------- |
@@ -190,9 +190,9 @@ O streak é derivado de `reading_activities`: dias consecutivos com atividade at
 
 ## Stack
 
-- **Backend**: Go 1.25 — API REST, Bun ORM sobre pgx, Postgres 16, JWT HS256 (24h), Discord OAuth2.
+- **Backend**: Go 1.25 — API REST, Bun ORM sobre pgx, PostgreSQL, JWT HS256 (24h), Discord OAuth2.
 - **Frontend**: React 19 + Vite + TypeScript + Tailwind v4, TanStack Query, React Router, react-hook-form + zod, Vitest + Playwright.
-- **Banco**: Postgres 16 (local via Docker Compose; produção no Railway).
+- **Banco**: Postgres 19 no local (Docker Compose) e 18 em produção (Railway).
 - **Deploy**: API + Postgres no Railway, front na Vercel.
 
 ```
@@ -253,7 +253,7 @@ E abra http://localhost:5173 no navegador.
 ### Alternativa manual (sem make)
 
 ```bash
-# 1. Postgres 16 local (porta 5432). Aguarde ficar "healthy":
+# 1. Postgres 19 local (porta 5432). Aguarde ficar "healthy":
 docker compose up -d
 docker compose ps
 
@@ -319,7 +319,7 @@ O `railway.json` da raiz fixa o build (`Dockerfile`), o start em `/app/api`, o p
 
 ### CI/CD
 
-`.github/workflows/ci.yml` roda em PRs e na `main` (Backend, Migrations com Postgres 16, Frontend e build da imagem Docker). `.github/workflows/cd.yml` roda na `main` e publica os binários da API/`migrate` e o `dist` do front como artifact de 14 dias. O deploy real fica com a integração GitHub do Railway e da Vercel (push na `main` = novo deploy).
+`.github/workflows/ci.yml` roda em PRs e na `main` (Backend, Migrations com Postgres 19, Frontend e build da imagem Docker). `.github/workflows/cd.yml` roda na `main` e publica os binários da API/`migrate` e o `dist` do front como artifact de 14 dias. O deploy real fica com a integração GitHub do Railway e da Vercel (push na `main` = novo deploy).
 
 O que acontece ao mergear um PR na `main`:
 

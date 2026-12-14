@@ -12,7 +12,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - acelerapages-data:/var/lib/postgresql/data
+      - acelerapages-data-19:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U acelerapages -d acelerapages"]
       interval: 2s
@@ -20,4 +20,4 @@ services:
       retries: 15
 
 volumes:
-  acelerapages-data:
+  acelerapages-data-19:
