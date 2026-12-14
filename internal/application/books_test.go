@@ -23,7 +23,7 @@ func (f *fakeSuggestions) Create(_ context.Context, s *domain.Suggestion) error 
 func (f *fakeSuggestions) FindByID(_ context.Context, id string) (*domain.Suggestion, error) {
 	s, ok := f.byID[id]
 	if !ok {
-		return nil, errors.New("not found")
+		return nil, domain.ErrSuggestionNotFound
 	}
 	return s, nil
 }
@@ -197,5 +197,33 @@ func TestResolveBookReusesBookCreatedConcurrently(t *testing.T) {
 	}
 	if book.ID != "b1" {
 		t.Fatalf("post book = %q, want b1", book.ID)
+	}
+}
+
+// brokenSuggestions fails every lookup with a database error.
+type brokenSuggestions struct {
+	*fakeSuggestions
+	err error
+}
+
+func (f *brokenSuggestions) FindByID(_ context.Context, _ string) (*domain.Suggestion, error) {
+	return nil, f.err
+}
+
+func TestVoteReturnsLookupError(t *testing.T) {
+	dbErr := errors.New("connection refused")
+	svc := &BookService{Suggestions: &brokenSuggestions{err: dbErr}}
+
+	if _, err := svc.Vote(context.Background(), "u1", "s1"); !errors.Is(err, dbErr) {
+		t.Fatalf("err = %v, want the lookup error", err)
+	}
+}
+
+func TestResolveBookByIDReturnsLookupError(t *testing.T) {
+	dbErr := errors.New("connection refused")
+	svc := &PostService{Books: &brokenBooks{err: dbErr}}
+
+	if _, err := svc.resolveBook(context.Background(), CreatePostInput{BookID: "b1"}); !errors.Is(err, dbErr) {
+		t.Fatalf("err = %v, want the lookup error", err)
 	}
 }

@@ -26,7 +26,7 @@ func (s *ProfileService) now() time.Time {
 func (s *ProfileService) GetProfile(ctx context.Context, userID string) (*domain.Profile, error) {
 	user, err := s.Users.FindByID(ctx, userID)
 	if err != nil {
-		return nil, domain.ErrUserNotFound
+		return nil, err
 	}
 	days, err := s.Activities.ActiveDates(ctx, userID)
 	if err != nil {
@@ -64,7 +64,7 @@ type UpdateProfileInput struct {
 func (s *ProfileService) UpdateProfile(ctx context.Context, userID string, in UpdateProfileInput) (*domain.User, error) {
 	user, err := s.Users.FindByID(ctx, userID)
 	if err != nil {
-		return nil, domain.ErrUserNotFound
+		return nil, err
 	}
 	if in.Bio != nil {
 		user.Bio = *in.Bio

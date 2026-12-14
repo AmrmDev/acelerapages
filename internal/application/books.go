@@ -93,7 +93,7 @@ func (s *BookService) ListSuggestions(ctx context.Context, week domain.Week) ([]
 func (s *BookService) Vote(ctx context.Context, userID, suggestionID string) (*domain.Vote, error) {
 	suggestion, err := s.Suggestions.FindByID(ctx, suggestionID)
 	if err != nil {
-		return nil, domain.ErrSuggestionNotFound
+		return nil, err
 	}
 	week := domain.CurrentWeek()
 	// A past-week suggestion can never win the book of the week, so
