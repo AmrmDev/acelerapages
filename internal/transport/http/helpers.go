@@ -54,6 +54,11 @@ func decodeJSON(r *http.Request, v any) error {
 	return json.NewDecoder(r.Body).Decode(v)
 }
 
+// maxOffset caps how deep a client can page. The feed is small; an
+// offset in the millions only makes Postgres scan and discard rows
+// (issue #39).
+const maxOffset = 10000
+
 // pagination reads limit/offset query params with safe defaults.
 func pagination(r *http.Request) (limit, offset int) {
 	limit, offset = 20, 0
@@ -64,7 +69,7 @@ func pagination(r *http.Request) (limit, offset int) {
 	}
 	if v := r.URL.Query().Get("offset"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
-			offset = n
+			offset = min(n, maxOffset)
 		}
 	}
 	return limit, offset

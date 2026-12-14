@@ -76,6 +76,9 @@ func main() {
 		Handler:      httptransport.NewServer(handler, tokens, requestLogger),
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
+		// Fecha conexão keep-alive ociosa em 120s em vez de segurar
+		// o socket para sempre (issue #46).
+		IdleTimeout: 120 * time.Second,
 	}
 
 	go func() {
