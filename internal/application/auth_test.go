@@ -41,7 +41,6 @@ func (f *fakeUsers) PromoteToAdmin(_ context.Context, id string) error {
 	return domain.ErrUserNotFound
 }
 
-
 func (f *fakeUsers) FindByID(_ context.Context, id string) (*domain.User, error) {
 	for _, u := range f.byDiscord {
 		if u.ID == id {
