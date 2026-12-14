@@ -96,9 +96,24 @@ func TestPostgresUsersCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatalf("FindByID pós-update: %v", err)
 	}
-	if updated.Bio != "bio nova" || updated.Role != domain.RoleAdmin ||
+	// Update never writes Role (issue #36): u.Role was set to admin
+	// above and the stored role must still be member.
+	if updated.Bio != "bio nova" || updated.Role != domain.RoleMember ||
 		updated.CurrentlyReadingBookID == nil || *updated.CurrentlyReadingBookID != book.ID {
 		t.Fatalf("Update não persistiu: %+v", updated)
+	}
+	if err := users.PromoteToAdmin(ctx, u.ID); err != nil {
+		t.Fatalf("PromoteToAdmin: %v", err)
+	}
+	promoted, err := users.FindByID(ctx, u.ID)
+	if err != nil {
+		t.Fatalf("FindByID pós-promoção: %v", err)
+	}
+	if promoted.Role != domain.RoleAdmin {
+		t.Fatalf("PromoteToAdmin não persistiu: %+v", promoted)
+	}
+	if err := users.PromoteToAdmin(ctx, newUUID()); !errors.Is(err, domain.ErrUserNotFound) {
+		t.Fatalf("PromoteToAdmin inexistente = %v, queria ErrUserNotFound", err)
 	}
 
 	missing := &domain.User{ID: newUUID(), Name: "x", DiscordID: "y"}

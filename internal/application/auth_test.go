@@ -31,6 +31,17 @@ func (f *fakeUsers) Update(_ context.Context, u *domain.User) error {
 
 func (f *fakeUsers) Delete(_ context.Context, id string) error { return nil }
 
+func (f *fakeUsers) PromoteToAdmin(_ context.Context, id string) error {
+	for _, u := range f.byDiscord {
+		if u.ID == id {
+			u.Role = domain.RoleAdmin
+			return nil
+		}
+	}
+	return domain.ErrUserNotFound
+}
+
+
 func (f *fakeUsers) FindByID(_ context.Context, id string) (*domain.User, error) {
 	for _, u := range f.byDiscord {
 		if u.ID == id {

@@ -128,6 +128,13 @@ type fakeInteractionUsers struct {
 func (f *fakeInteractionUsers) Create(ctx context.Context, u *domain.User) error { return nil }
 func (f *fakeInteractionUsers) Update(ctx context.Context, u *domain.User) error { return nil }
 func (f *fakeInteractionUsers) Delete(ctx context.Context, id string) error      { return nil }
+func (f *fakeInteractionUsers) PromoteToAdmin(ctx context.Context, id string) error {
+	if u, ok := f.users[id]; ok {
+		u.Role = domain.RoleAdmin
+		return nil
+	}
+	return domain.ErrUserNotFound
+}
 func (f *fakeInteractionUsers) FindByID(ctx context.Context, id string) (*domain.User, error) {
 	u, ok := f.users[id]
 	if !ok {

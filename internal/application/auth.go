@@ -128,17 +128,22 @@ func (s *AuthService) HandleCallback(ctx context.Context, code, state, expectedS
 		if user.PhotoURL == "" || isDiscordAvatar(user.PhotoURL, user.DiscordID) {
 			user.PhotoURL = discordUser.AvatarURL()
 		}
-		// Promote configured admins on login. Never demotes: removing
-		// an id from ADMIN_DISCORD_IDS leaves the role as it is.
-		if s.isAdmin(user.DiscordID) {
-			user.Role = domain.RoleAdmin
-		}
 		user.UpdatedAt = s.now()
 		if err := user.Validate(); err != nil {
 			return nil, "", err
 		}
 		if err := s.Users.Update(ctx, user); err != nil {
 			return nil, "", err
+		}
+		// Promote configured admins on login, through the explicit
+		// PromoteToAdmin path: Update never writes Role (issue #36).
+		// Never demotes: removing an id from ADMIN_DISCORD_IDS leaves
+		// the role as it is.
+		if s.isAdmin(user.DiscordID) && user.Role != domain.RoleAdmin {
+			if err := s.Users.PromoteToAdmin(ctx, user.ID); err != nil {
+				return nil, "", err
+			}
+			user.Role = domain.RoleAdmin
 		}
 	}
 	token, err := s.Tokens.Issue(user.ID)

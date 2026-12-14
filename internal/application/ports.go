@@ -12,7 +12,13 @@ import (
 
 type UserRepository interface {
 	Create(ctx context.Context, u *domain.User) error
+	// Update writes the profile fields only. It never writes Role:
+	// promotion goes through PromoteToAdmin so a profile update can
+	// never change privileges by accident (issue #36).
 	Update(ctx context.Context, u *domain.User) error
+	// PromoteToAdmin sets the user's role to admin. It is the only
+	// write path for Role after Create.
+	PromoteToAdmin(ctx context.Context, id string) error
 	Delete(ctx context.Context, id string) error
 	FindByID(ctx context.Context, id string) (*domain.User, error)
 	FindByDiscordID(ctx context.Context, discordID string) (*domain.User, error)
