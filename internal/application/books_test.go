@@ -154,6 +154,39 @@ func TestSuggestBookReusesBookCreatedConcurrently(t *testing.T) {
 	}
 }
 
+// brokenBooks fails every lookup with a database error and records whether
+// Create was called.
+type brokenBooks struct {
+	err     error
+	created bool
+}
+
+func (f *brokenBooks) FindByID(_ context.Context, _ string) (*domain.Book, error) {
+	return nil, f.err
+}
+
+func (f *brokenBooks) FindByTitleAuthor(_ context.Context, _, _ string) (*domain.Book, error) {
+	return nil, f.err
+}
+
+func (f *brokenBooks) Create(_ context.Context, _ *domain.Book) error {
+	f.created = true
+	return nil
+}
+
+func TestFindOrCreateBookReturnsLookupError(t *testing.T) {
+	dbErr := errors.New("connection refused")
+	books := &brokenBooks{err: dbErr}
+
+	_, err := findOrCreateBook(context.Background(), books, "Dom Casmurro", "Machado de Assis", time.Now().UTC())
+	if !errors.Is(err, dbErr) {
+		t.Fatalf("err = %v, want the lookup error", err)
+	}
+	if books.created {
+		t.Fatal("Create should not run when the lookup fails")
+	}
+}
+
 func TestResolveBookReusesBookCreatedConcurrently(t *testing.T) {
 	books := &racingBooks{winner: &domain.Book{ID: "b1", Title: "Dom Casmurro", Author: "Machado de Assis"}}
 	svc := &PostService{Books: books, Now: func() time.Time { return time.Now().UTC() }}

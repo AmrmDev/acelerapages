@@ -58,14 +58,18 @@ func (s *BookService) SuggestBook(ctx context.Context, userID, title, author, re
 // lookup and the insert, the unique constraint rejects ours and the book the
 // other request created is reused (issue #37).
 func findOrCreateBook(ctx context.Context, books BookRepository, title, author string, now time.Time) (*domain.Book, error) {
-	if book, err := books.FindByTitleAuthor(ctx, title, author); err == nil && book != nil {
+	book, err := books.FindByTitleAuthor(ctx, title, author)
+	if err == nil {
 		return book, nil
 	}
-	book := &domain.Book{Title: title, Author: author, CreatedAt: now}
+	if !errors.Is(err, domain.ErrBookNotFound) {
+		return nil, err
+	}
+	book = &domain.Book{Title: title, Author: author, CreatedAt: now}
 	if err := book.Validate(); err != nil {
 		return nil, err
 	}
-	err := books.Create(ctx, book)
+	err = books.Create(ctx, book)
 	if errors.Is(err, domain.ErrBookExists) {
 		return books.FindByTitleAuthor(ctx, title, author)
 	}
