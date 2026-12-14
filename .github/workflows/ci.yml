@@ -38,7 +38,7 @@ jobs:
         run: go test ./...
 
   migrations:
-    name: Migrations (Postgres 19)
+    name: Migrations (Postgres 16)
     runs-on: ubuntu-latest
     timeout-minutes: 8
     services:
