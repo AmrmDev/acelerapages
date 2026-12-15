@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -13,9 +14,14 @@ import (
 
 type fakeSuggestions struct {
 	byID map[string]*domain.Suggestion
+	seq  int
 }
 
 func (f *fakeSuggestions) Create(_ context.Context, s *domain.Suggestion) error {
+	if s.ID == "" {
+		f.seq++
+		s.ID = fmt.Sprintf("fake-suggestion-%d", f.seq)
+	}
 	f.byID[s.ID] = s
 	return nil
 }

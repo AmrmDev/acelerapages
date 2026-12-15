@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -18,9 +19,14 @@ type fakeInteractionPosts struct {
 	posts    map[string]*domain.Post
 	likes    map[string]map[string]bool
 	comments map[string]int
+	seq      int
 }
 
 func (f *fakeInteractionPosts) Create(ctx context.Context, p *domain.Post) error {
+	if p.ID == "" {
+		f.seq++
+		p.ID = fmt.Sprintf("fake-post-%d", f.seq)
+	}
 	f.posts[p.ID] = p
 	return nil
 }
