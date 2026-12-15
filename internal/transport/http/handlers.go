@@ -1,6 +1,7 @@
 package http
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/AmrmDev/acelerapages/internal/application"
@@ -14,6 +15,9 @@ type Handler struct {
 	Posts    *application.PostService
 	Books    *application.BookService
 	Streaks  *application.StreakService
+	// Logger receives the audit events (issue #43). Nil falls back to
+	// slog.Default.
+	Logger *slog.Logger
 	// CookieSecure sets the Secure flag on the session and OAuth-state
 	// cookies. It must be true whenever the API is served over HTTPS
 	// (production); it is false only for plain-HTTP local development.
@@ -46,9 +50,11 @@ func (h *Handler) DiscordCallback(w http.ResponseWriter, r *http.Request) {
 	clearStateCookie(w, h.CookieSecure)
 	clearVerifierCookie(w, h.CookieSecure)
 	if err != nil {
+		h.auditLoginFailure(r, err)
 		writeError(w, err)
 		return
 	}
+	h.audit("login_success", "user_id", user.ID, "ip", clientIP(r), "outcome", "success")
 	setSessionCookie(w, token, h.CookieSecure)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user": publicUser(user),
@@ -129,6 +135,7 @@ func (h *Handler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
+	h.audit("profile_updated", "user_id", userID, "ip", clientIP(r), "outcome", "success")
 	writeJSON(w, http.StatusOK, publicUser(user))
 }
 
@@ -318,6 +325,7 @@ func (h *Handler) Vote(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
+	h.audit("vote_cast", "user_id", userID, "suggestion_id", vote.SuggestionID, "week", string(vote.Week), "ip", clientIP(r), "outcome", "success")
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"id":            vote.ID,
 		"user_id":       vote.UserID,

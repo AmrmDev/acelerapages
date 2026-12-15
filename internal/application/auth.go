@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
@@ -35,6 +36,17 @@ type AuthService struct {
 	Now         func() time.Time // injectable clock; defaults to time.Now
 	// AdminDiscordIDs are the Discord user ids promoted to admin on login.
 	AdminDiscordIDs []string
+	// Logger receives the admin promotion audit event (issue #43).
+	// Nil falls back to slog.Default.
+	Logger *slog.Logger
+}
+
+func (s *AuthService) auditAdminPromoted(user *domain.User, created bool) {
+	logger := s.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	logger.Info("audit", "event", "admin_promoted", "user_id", user.ID, "discord_id", user.DiscordID, "created", created, "outcome", "success")
 }
 
 func (s *AuthService) now() time.Time {
@@ -143,6 +155,9 @@ func (s *AuthService) HandleCallback(ctx context.Context, code, state, expectedS
 		if err := s.Users.Create(ctx, user); err != nil {
 			return nil, "", err
 		}
+		if user.Role == domain.RoleAdmin {
+			s.auditAdminPromoted(user, true)
+		}
 	} else {
 		// Sync the Discord profile on every login. The photo follows
 		// Discord unless the user set a custom one: a PATCH /me photo
@@ -171,6 +186,7 @@ func (s *AuthService) HandleCallback(ctx context.Context, code, state, expectedS
 				return nil, "", err
 			}
 			user.Role = domain.RoleAdmin
+			s.auditAdminPromoted(user, false)
 		}
 	}
 	token, err := s.Tokens.Issue(user.ID)

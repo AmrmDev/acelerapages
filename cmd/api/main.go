@@ -46,6 +46,11 @@ func main() {
 	comments := &infrastructure.PostgresComments{DB: db}
 	postLikes := &infrastructure.PostgresPostLikes{DB: db}
 
+	// Request and audit logs go to stdout as JSON so the Railway
+	// dashboard can collect them; boot and shutdown logs keep using
+	// the standard log.
+	requestLogger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+
 	tokens := infrastructure.NewJWTIssuer(cfg.JWTSecret)
 	discord := infrastructure.NewDiscordAPI(discordCfg.ClientID, discordCfg.ClientSecret, discordCfg.RedirectURI)
 
@@ -57,6 +62,7 @@ func main() {
 			StateSecret:     []byte(cfg.OAuthStateSecret),
 			Tokens:          tokens,
 			AdminDiscordIDs: discordCfg.AdminDiscordIDs,
+			Logger:          requestLogger,
 		},
 		Profiles: &application.ProfileService{Users: users, Books: books, Posts: posts, Activities: activities},
 		Posts:    &application.PostService{Posts: posts, Books: books, Activities: activities, Users: users, Comments: comments, Likes: postLikes},
@@ -65,11 +71,8 @@ func main() {
 		// Session and OAuth-state cookies are Secure by default
 		// (COOKIE_SECURE, true unless set to false for local HTTP dev).
 		CookieSecure: cfg.CookieSecure,
+		Logger:       requestLogger,
 	}
-
-	// Request logs go to stdout as JSON so the Railway dashboard can
-	// collect them; boot and shutdown logs keep using the standard log.
-	requestLogger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
 	server := &http.Server{
 		Addr:         ":" + cfg.Port,
