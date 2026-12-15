@@ -67,11 +67,11 @@ type fakeDiscord struct {
 	err    error
 }
 
-func (f *fakeDiscord) AuthorizeURL(state string) string {
-	return "https://discord.com/oauth2/authorize?state=" + state
+func (f *fakeDiscord) AuthorizeURL(state, codeChallenge string) string {
+	return "https://discord.com/oauth2/authorize?state=" + state + "&code_challenge=" + codeChallenge + "&code_challenge_method=S256"
 }
 
-func (f *fakeDiscord) ExchangeCode(_ context.Context, code string) (string, error) {
+func (f *fakeDiscord) ExchangeCode(_ context.Context, code, codeVerifier string) (string, error) {
 	if f.err != nil {
 		return "", f.err
 	}
@@ -117,8 +117,9 @@ func findCookie(t *testing.T, rec *httptest.ResponseRecorder, name string) *neth
 	return nil
 }
 
-// loginState runs DiscordLogin and returns the state it generated.
-func loginState(t *testing.T, h *Handler) string {
+// loginState runs DiscordLogin and returns the state and PKCE
+// verifier it generated.
+func loginState(t *testing.T, h *Handler) (string, string) {
 	t.Helper()
 	rec := httptest.NewRecorder()
 	h.DiscordLogin(rec, httptest.NewRequest("GET", "/auth/discord/login", nil))
@@ -133,7 +134,14 @@ func loginState(t *testing.T, h *Handler) string {
 	if state == "" {
 		t.Fatal("login: no state in redirect")
 	}
-	return state
+	if u.Query().Get("code_challenge") == "" || u.Query().Get("code_challenge_method") != "S256" {
+		t.Fatal("login: redirect missing PKCE challenge")
+	}
+	verifier := findCookie(t, rec, verifierCookieName).Value
+	if verifier == "" {
+		t.Fatal("login: no verifier cookie")
+	}
+	return state, verifier
 }
 
 func TestDiscordLoginSetsStateCookie(t *testing.T) {
@@ -162,7 +170,7 @@ func TestDiscordLoginSetsStateCookie(t *testing.T) {
 
 func TestDiscordCallbackRequiresStateCookie(t *testing.T) {
 	h := newTestHandler()
-	state := loginState(t, h)
+	state, _ := loginState(t, h)
 
 	// No state cookie at all: the login was not started by this browser.
 	rec := httptest.NewRecorder()
@@ -183,10 +191,11 @@ func TestDiscordCallbackRequiresStateCookie(t *testing.T) {
 
 func TestDiscordCallbackSetsSessionCookie(t *testing.T) {
 	h := newTestHandler()
-	state := loginState(t, h)
+	state, verifier := loginState(t, h)
 
 	req := httptest.NewRequest("GET", "/auth/discord/callback?code=code&state="+state, nil)
 	req.AddCookie(&nethttp.Cookie{Name: stateCookieName, Value: state})
+	req.AddCookie(&nethttp.Cookie{Name: verifierCookieName, Value: verifier})
 	rec := httptest.NewRecorder()
 	h.DiscordCallback(rec, req)
 	if rec.Code != nethttp.StatusOK {
@@ -212,6 +221,10 @@ func TestDiscordCallbackSetsSessionCookie(t *testing.T) {
 	cleared := findCookie(t, rec, stateCookieName)
 	if cleared.MaxAge >= 0 {
 		t.Fatalf("state cookie MaxAge = %d, want a clearing cookie", cleared.MaxAge)
+	}
+	clearedVerifier := findCookie(t, rec, verifierCookieName)
+	if clearedVerifier.MaxAge >= 0 {
+		t.Fatalf("verifier cookie MaxAge = %d, want a clearing cookie", clearedVerifier.MaxAge)
 	}
 
 	var body map[string]any

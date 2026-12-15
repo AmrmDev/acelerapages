@@ -45,15 +45,39 @@ func (s *AuthService) now() time.Time {
 }
 
 // LoginURL returns the Discord authorization URL with a signed state
-// parameter (CSRF protection, valid for 10 minutes) and the state
-// itself, so the caller can bind it to the browser that started the
-// login with a short-lived cookie (issue #49).
-func (s *AuthService) LoginURL() (string, string, error) {
+// parameter (CSRF protection, valid for 10 minutes), the state itself
+// and the PKCE code verifier (issue #42), so the caller can bind both
+// to the browser that started the login with short-lived cookies
+// (issue #49). Only the S256 challenge of the verifier travels in the
+// URL; the verifier itself never leaves the browser cookie until the
+// code exchange.
+func (s *AuthService) LoginURL() (string, string, string, error) {
 	state, err := s.newState()
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
-	return s.Discord.AuthorizeURL(state), state, nil
+	verifier, err := newCodeVerifier()
+	if err != nil {
+		return "", "", "", err
+	}
+	return s.Discord.AuthorizeURL(state, codeChallenge(verifier)), state, verifier, nil
+}
+
+// newCodeVerifier returns a PKCE code verifier: 32 random bytes,
+// base64url without padding (43 chars), as RFC 7636 recommends.
+func newCodeVerifier() (string, error) {
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(raw), nil
+}
+
+// codeChallenge derives the S256 PKCE challenge of a verifier:
+// base64url(SHA-256(verifier)) without padding.
+func codeChallenge(verifier string) string {
+	sum := sha256.Sum256([]byte(verifier))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
 // HandleCallback completes the login: it validates the state, exchanges
@@ -66,9 +90,12 @@ func (s *AuthService) LoginURL() (string, string, error) {
 // login started (issue #49): the state in the query must match it, so a
 // login cannot be completed by a browser that never started one. An
 // empty expectedState rejects the callback outright.
-func (s *AuthService) HandleCallback(ctx context.Context, code, state, expectedState string) (*domain.User, string, error) {
+func (s *AuthService) HandleCallback(ctx context.Context, code, state, expectedState, codeVerifier string) (*domain.User, string, error) {
 	if strings.TrimSpace(code) == "" {
 		return nil, "", domain.ErrValidation
+	}
+	if strings.TrimSpace(codeVerifier) == "" {
+		return nil, "", domain.ErrUnauthorized
 	}
 	if expectedState == "" || !hmac.Equal([]byte(state), []byte(expectedState)) {
 		return nil, "", domain.ErrUnauthorized
@@ -76,7 +103,7 @@ func (s *AuthService) HandleCallback(ctx context.Context, code, state, expectedS
 	if err := s.validateState(state); err != nil {
 		return nil, "", domain.ErrUnauthorized
 	}
-	accessToken, err := s.Discord.ExchangeCode(ctx, code)
+	accessToken, err := s.Discord.ExchangeCode(ctx, code, codeVerifier)
 	if err != nil {
 		return nil, "", domain.ErrDiscordAuth
 	}
@@ -181,7 +208,8 @@ func isGuildMember(guilds []string, guildID string) bool {
 // anyone who can guess or steal a valid state could finish the login —
 // so the login handler also stores the state in a short-lived HttpOnly
 // cookie and the callback requires the query state to match it
-// (issue #49). PKCE (#42) is the natural follow-up, not done here.
+// (issue #49). PKCE (#42) binds the code itself to the same
+// browser through the verifier cookie.
 
 const stateTTL = 10 * time.Minute
 

@@ -91,8 +91,8 @@ type ActivityRepository interface {
 // token; GetUser returns the Discord profile; GetGuilds returns the ids
 // of the guilds the user belongs to.
 type DiscordClient interface {
-	AuthorizeURL(state string) string
-	ExchangeCode(ctx context.Context, code string) (string, error)
+	AuthorizeURL(state, codeChallenge string) string
+	ExchangeCode(ctx context.Context, code, codeVerifier string) (string, error)
 	GetUser(ctx context.Context, accessToken string) (*domain.DiscordUser, error)
 	GetGuilds(ctx context.Context, accessToken string) ([]string, error)
 }

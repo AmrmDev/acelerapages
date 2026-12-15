@@ -36,14 +36,19 @@ func NewDiscordAPI(clientID, clientSecret, redirectURI string) *DiscordAPI {
 	}
 }
 
-// AuthorizeURL builds the URL the browser is sent to for login.
-func (d *DiscordAPI) AuthorizeURL(state string) string {
+// AuthorizeURL builds the URL the browser is sent to for login. The
+// PKCE code challenge (S256, issue #42) binds the authorization code
+// to the browser that started the login: only whoever holds the
+// matching verifier can exchange the code.
+func (d *DiscordAPI) AuthorizeURL(state, codeChallenge string) string {
 	q := url.Values{
-		"client_id":     {d.ClientID},
-		"redirect_uri":  {d.RedirectURI},
-		"response_type": {"code"},
-		"scope":         {"identify guilds"},
-		"state":         {state},
+		"client_id":             {d.ClientID},
+		"redirect_uri":          {d.RedirectURI},
+		"response_type":         {"code"},
+		"scope":                 {"identify guilds"},
+		"state":                 {state},
+		"code_challenge":        {codeChallenge},
+		"code_challenge_method": {"S256"},
 	}
 	return "https://discord.com/oauth2/authorize?" + q.Encode()
 }
@@ -53,13 +58,14 @@ type tokenResponse struct {
 }
 
 // ExchangeCode swaps an authorization code for a user access token.
-func (d *DiscordAPI) ExchangeCode(ctx context.Context, code string) (string, error) {
+func (d *DiscordAPI) ExchangeCode(ctx context.Context, code, codeVerifier string) (string, error) {
 	form := url.Values{
 		"client_id":     {d.ClientID},
 		"client_secret": {d.ClientSecret},
 		"grant_type":    {"authorization_code"},
 		"code":          {code},
 		"redirect_uri":  {d.RedirectURI},
+		"code_verifier": {codeVerifier},
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, d.BaseURL+"/oauth2/token", strings.NewReader(form.Encode()))
 	if err != nil {
