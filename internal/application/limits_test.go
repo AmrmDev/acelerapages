@@ -70,15 +70,10 @@ func TestCreatePostDailyLimit(t *testing.T) {
 	in := CreatePostInput{BookID: "b1", Type: domain.PostTypeReview, Text: "muito bom", Rating: &rating}
 
 	for i := 0; i < MaxPostsPerDay; i++ {
-		p, err := svc.CreatePost(ctx, "u1", in)
+		_, err := svc.CreatePost(ctx, "u1", in)
 		if err != nil {
 			t.Fatalf("post %d within the limit should succeed, got %v", i+1, err)
 		}
-		// The fake does not assign ids; give each post one so the
-		// count sees every stored post.
-		p.ID = fmt.Sprintf("p%d", i)
-		delete(svc.Posts.(*fakeInteractionPosts).posts, "")
-		svc.Posts.(*fakeInteractionPosts).posts[p.ID] = p
 	}
 	if _, err := svc.CreatePost(ctx, "u1", in); !errors.Is(err, domain.ErrPostLimit) {
 		t.Fatalf("post over the limit should fail with ErrPostLimit, got %v", err)
