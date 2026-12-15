@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"github.com/uptrace/bun"
 
@@ -59,6 +60,12 @@ func (r *PostgresPosts) list(ctx context.Context, userID string, postType domain
 		out = append(out, rows[i].toDomain())
 	}
 	return out, nil
+}
+
+func (r *PostgresPosts) CountByUserBetween(ctx context.Context, userID string, from, to time.Time) (int, error) {
+	return r.DB.NewSelect().Model((*postRow)(nil)).
+		Where("user_id = ? AND created_at >= ? AND created_at < ?", userID, from, to).
+		Count(ctx)
 }
 
 func (r *PostgresPosts) CountBooksRead(ctx context.Context, userID string) (int, error) {

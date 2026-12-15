@@ -30,6 +30,10 @@ func writeError(w http.ResponseWriter, err error) {
 		status, msg = http.StatusForbidden, "not a member of the AceleraDev Discord server"
 	case errors.Is(err, domain.ErrDiscordAuth):
 		status, msg = http.StatusBadGateway, "discord authentication failed"
+	case errors.Is(err, domain.ErrSuggestionLimit):
+		status, msg = http.StatusTooManyRequests, "limite de 3 sugestões por semana atingido"
+	case errors.Is(err, domain.ErrPostLimit):
+		status, msg = http.StatusTooManyRequests, "limite de 5 posts por dia atingido"
 	case errors.Is(err, domain.ErrAlreadyVoted):
 		status, msg = http.StatusConflict, "already voted this week"
 	case errors.Is(err, domain.ErrSuggestionNotCurrentWeek):

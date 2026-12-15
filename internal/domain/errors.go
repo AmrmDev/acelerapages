@@ -27,4 +27,10 @@ var (
 	// ErrDiscordAuth covers failures talking to Discord during login
 	// (bad code, expired token, Discord API errors).
 	ErrDiscordAuth = errors.New("discord authentication failed")
+	// ErrSuggestionLimit is returned when a user already suggested
+	// the weekly maximum of books (issue #38).
+	ErrSuggestionLimit = errors.New("weekly suggestion limit reached")
+	// ErrPostLimit is returned when a user already posted the daily
+	// maximum of feed posts (issue #38).
+	ErrPostLimit = errors.New("daily post limit reached")
 )

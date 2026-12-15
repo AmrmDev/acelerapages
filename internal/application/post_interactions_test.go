@@ -45,6 +45,16 @@ func (f *fakeInteractionPosts) CountBooksRead(ctx context.Context, userID string
 	return 0, nil
 }
 
+func (f *fakeInteractionPosts) CountByUserBetween(_ context.Context, userID string, from, to time.Time) (int, error) {
+	n := 0
+	for _, p := range f.posts {
+		if p.UserID == userID && !p.CreatedAt.Before(from) && p.CreatedAt.Before(to) {
+			n++
+		}
+	}
+	return n, nil
+}
+
 func (f *fakeInteractionPosts) LikeCounts(ctx context.Context, postIDs []string) (map[string]int, error) {
 	out := map[string]int{}
 	for _, id := range postIDs {

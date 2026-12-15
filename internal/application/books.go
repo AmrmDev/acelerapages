@@ -9,6 +9,10 @@ import (
 	"github.com/AmrmDev/acelerapages/internal/domain"
 )
 
+// MaxSuggestionsPerWeek caps how many books one member can suggest
+// per week, so nobody floods the ballot (issue #38).
+const MaxSuggestionsPerWeek = 3
+
 // BookService handles suggestions, votes and the book of the week.
 type BookService struct {
 	Books       BookRepository
@@ -32,6 +36,14 @@ func (s *BookService) SuggestBook(ctx context.Context, userID, title, author, re
 	if title == "" || author == "" || reason == "" {
 		return nil, domain.ErrValidation
 	}
+	week := domain.WeekOf(s.now())
+	count, err := s.Suggestions.CountByUserWeek(ctx, userID, week)
+	if err != nil {
+		return nil, err
+	}
+	if count >= MaxSuggestionsPerWeek {
+		return nil, domain.ErrSuggestionLimit
+	}
 	book, err := findOrCreateBook(ctx, s.Books, title, author, s.now())
 	if err != nil {
 		return nil, err
@@ -40,7 +52,7 @@ func (s *BookService) SuggestBook(ctx context.Context, userID, title, author, re
 		BookID:      book.ID,
 		Book:        book,
 		SuggestedBy: userID,
-		Week:        domain.CurrentWeek(),
+		Week:        week,
 		Reason:      reason,
 		CreatedAt:   s.now(),
 	}
