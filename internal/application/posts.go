@@ -8,6 +8,10 @@ import (
 	"github.com/AmrmDev/acelerapages/internal/domain"
 )
 
+// MaxPostsPerDay caps how many feed posts one member can create
+// per local day, so nobody floods the feed (issue #38).
+const MaxPostsPerDay = 5
+
 // PostService creates posts and serves the feed. Creating a post also
 // records a reading activity for the day, which feeds the streak.
 // Comments and likes on posts live in post_interactions.go; the Users,
@@ -45,6 +49,14 @@ type CreatePostInput struct {
 // CreatePost validates, resolves the book, stores the post and records the
 // day's reading activity.
 func (s *PostService) CreatePost(ctx context.Context, userID string, in CreatePostInput) (*domain.Post, error) {
+	dayStart := domain.LocalDay(s.now())
+	count, err := s.Posts.CountByUserBetween(ctx, userID, dayStart, dayStart.AddDate(0, 0, 1))
+	if err != nil {
+		return nil, err
+	}
+	if count >= MaxPostsPerDay {
+		return nil, domain.ErrPostLimit
+	}
 	book, err := s.resolveBook(ctx, in)
 	if err != nil {
 		return nil, err

@@ -35,6 +35,9 @@ type SuggestionRepository interface {
 	FindByID(ctx context.Context, id string) (*domain.Suggestion, error)
 	// ListByWeek returns the week's suggestions ordered by vote count desc.
 	ListByWeek(ctx context.Context, week domain.Week) ([]*domain.Suggestion, error)
+	// CountByUserWeek counts how many books the user suggested in a
+	// week, for the per-user suggestion limit (issue #38).
+	CountByUserWeek(ctx context.Context, userID string, week domain.Week) (int, error)
 }
 
 type VoteRepository interface {
@@ -49,6 +52,9 @@ type PostRepository interface {
 	ListFeed(ctx context.Context, postType domain.PostType, limit, offset int) ([]*domain.Post, error)
 	ListByUser(ctx context.Context, userID string, postType domain.PostType, limit, offset int) ([]*domain.Post, error)
 	CountBooksRead(ctx context.Context, userID string) (int, error)
+	// CountByUserBetween counts the user's posts created in
+	// [from, to), for the per-user daily post limit (issue #38).
+	CountByUserBetween(ctx context.Context, userID string, from, to time.Time) (int, error)
 	// LikeCounts returns the total likes per post id.
 	LikeCounts(ctx context.Context, postIDs []string) (map[string]int, error)
 	// CommentCounts returns the total comments per post id.

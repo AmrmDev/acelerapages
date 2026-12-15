@@ -32,6 +32,16 @@ func (f *fakeSuggestions) ListByWeek(_ context.Context, _ domain.Week) ([]*domai
 	return nil, nil
 }
 
+func (f *fakeSuggestions) CountByUserWeek(_ context.Context, userID string, week domain.Week) (int, error) {
+	n := 0
+	for _, s := range f.byID {
+		if s.SuggestedBy == userID && s.Week == week {
+			n++
+		}
+	}
+	return n, nil
+}
+
 type fakeVotes struct {
 	votes []domain.Vote
 }
