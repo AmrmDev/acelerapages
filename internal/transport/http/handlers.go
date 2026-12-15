@@ -27,12 +27,13 @@ type Handler struct {
 // the callback can verify the login was started by this browser
 // (issue #49).
 func (h *Handler) DiscordLogin(w http.ResponseWriter, r *http.Request) {
-	url, state, err := h.Auth.LoginURL()
+	url, state, verifier, err := h.Auth.LoginURL()
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 	setStateCookie(w, state, h.CookieSecure)
+	setVerifierCookie(w, verifier, h.CookieSecure)
 	http.Redirect(w, r, url, http.StatusFound)
 }
 
@@ -41,13 +42,14 @@ func (h *Handler) DiscordLogin(w http.ResponseWriter, r *http.Request) {
 // success the session JWT is issued as an HttpOnly cookie (issue #30),
 // never in the JSON body, and the state cookie is cleared.
 func (h *Handler) DiscordCallback(w http.ResponseWriter, r *http.Request) {
-	user, token, err := h.Auth.HandleCallback(r.Context(), r.URL.Query().Get("code"), r.URL.Query().Get("state"), stateCookie(r))
+	user, token, err := h.Auth.HandleCallback(r.Context(), r.URL.Query().Get("code"), r.URL.Query().Get("state"), stateCookie(r), verifierCookie(r))
+	clearStateCookie(w, h.CookieSecure)
+	clearVerifierCookie(w, h.CookieSecure)
 	if err != nil {
 		writeError(w, err)
 		return
 	}
 	setSessionCookie(w, token, h.CookieSecure)
-	clearStateCookie(w, h.CookieSecure)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user": publicUser(user),
 	})

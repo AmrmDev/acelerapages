@@ -21,8 +21,9 @@ import (
 // handler requires the ?state= value to match it, and the callback
 // clears it again. It is single-use and short-lived.
 const (
-	sessionCookieName = "pages.session"
-	stateCookieName   = "pages.oauth_state"
+	sessionCookieName  = "pages.session"
+	stateCookieName    = "pages.oauth_state"
+	verifierCookieName = "pages.oauth_verifier"
 )
 
 // sessionCookieTTL matches the JWT TTL (24h, infrastructure/auth.go).
@@ -63,6 +64,18 @@ func clearStateCookie(w http.ResponseWriter, secure bool) {
 	http.SetCookie(w, c)
 }
 
+// The PKCE verifier cookie (issue #42) follows the same rules as the
+// state cookie: HttpOnly, short-lived, single-use, cleared on callback.
+func setVerifierCookie(w http.ResponseWriter, verifier string, secure bool) {
+	http.SetCookie(w, cookieTemplate(verifierCookieName, verifier, int(stateCookieTTL/time.Second), secure))
+}
+
+func clearVerifierCookie(w http.ResponseWriter, secure bool) {
+	c := cookieTemplate(verifierCookieName, "", -1, secure)
+	c.Expires = time.Unix(0, 0).UTC()
+	http.SetCookie(w, c)
+}
+
 // sessionToken returns the session JWT from the cookie, or "".
 func sessionToken(r *http.Request) string {
 	c, err := r.Cookie(sessionCookieName)
@@ -75,6 +88,15 @@ func sessionToken(r *http.Request) string {
 // stateCookie returns the OAuth state the browser stored at login, or "".
 func stateCookie(r *http.Request) string {
 	c, err := r.Cookie(stateCookieName)
+	if err != nil {
+		return ""
+	}
+	return c.Value
+}
+
+// verifierCookie returns the PKCE verifier stored at login, or "".
+func verifierCookie(r *http.Request) string {
+	c, err := r.Cookie(verifierCookieName)
 	if err != nil {
 		return ""
 	}

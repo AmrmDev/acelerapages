@@ -58,16 +58,20 @@ func (f *fakeUsers) FindByDiscordID(_ context.Context, discordID string) (*domai
 }
 
 type fakeDiscord struct {
-	user   *domain.DiscordUser
-	guilds []string
-	err    error // returned by ExchangeCode
+	user      *domain.DiscordUser
+	guilds    []string
+	err       error // returned by ExchangeCode
+	challenge string
+	verifier  string
 }
 
-func (f *fakeDiscord) AuthorizeURL(state string) string {
-	return "https://discord.com/oauth2/authorize?state=" + state
+func (f *fakeDiscord) AuthorizeURL(state, codeChallenge string) string {
+	f.challenge = codeChallenge
+	return "https://discord.com/oauth2/authorize?state=" + state + "&code_challenge=" + codeChallenge + "&code_challenge_method=S256"
 }
 
-func (f *fakeDiscord) ExchangeCode(_ context.Context, code string) (string, error) {
+func (f *fakeDiscord) ExchangeCode(_ context.Context, code, codeVerifier string) (string, error) {
+	f.verifier = codeVerifier
 	if f.err != nil {
 		return "", f.err
 	}
@@ -105,7 +109,7 @@ func newTestAuth(users *fakeUsers, discord *fakeDiscord) *AuthService {
 // the service itself, the same way LoginURL does.
 func validState(t *testing.T, s *AuthService) string {
 	t.Helper()
-	_, state, err := s.LoginURL()
+	_, state, _, err := s.LoginURL()
 	if err != nil {
 		t.Fatalf("LoginURL: %v", err)
 	}
@@ -121,7 +125,7 @@ func TestHandleCallbackNonMemberRejected(t *testing.T) {
 	}
 	svc := newTestAuth(&fakeUsers{byDiscord: map[string]*domain.User{}}, discord)
 	state := validState(t, svc)
-	_, _, err := svc.HandleCallback(context.Background(), "code", state, state)
+	_, _, err := svc.HandleCallback(context.Background(), "code", state, state, "test-verifier")
 	if !errors.Is(err, domain.ErrNotGuildMember) {
 		t.Fatalf("expected ErrNotGuildMember, got %v", err)
 	}
@@ -135,7 +139,7 @@ func TestHandleCallbackMemberCreatesUser(t *testing.T) {
 	}
 	svc := newTestAuth(users, discord)
 	state := validState(t, svc)
-	user, token, err := svc.HandleCallback(context.Background(), "code", state, state)
+	user, token, err := svc.HandleCallback(context.Background(), "code", state, state, "test-verifier")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -161,7 +165,7 @@ func TestHandleCallbackMemberWithoutAvatarUsesDefault(t *testing.T) {
 	}
 	svc := newTestAuth(users, discord)
 	state := validState(t, svc)
-	user, _, err := svc.HandleCallback(context.Background(), "code", state, state)
+	user, _, err := svc.HandleCallback(context.Background(), "code", state, state, "test-verifier")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -187,7 +191,7 @@ func TestHandleCallbackExistingUserFoundByDiscordID(t *testing.T) {
 	}
 	svc := newTestAuth(users, discord)
 	state := validState(t, svc)
-	user, _, err := svc.HandleCallback(context.Background(), "code", state, state)
+	user, _, err := svc.HandleCallback(context.Background(), "code", state, state, "test-verifier")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -221,7 +225,7 @@ func TestHandleCallbackDiscordPhotoFollowsDiscord(t *testing.T) {
 			}
 			svc := newTestAuth(users, discord)
 			state := validState(t, svc)
-			user, _, err := svc.HandleCallback(context.Background(), "code", state, state)
+			user, _, err := svc.HandleCallback(context.Background(), "code", state, state, "test-verifier")
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -243,7 +247,7 @@ func TestHandleCallbackBadStateRejected(t *testing.T) {
 		user:   &domain.DiscordUser{ID: "444", Username: "x"},
 		guilds: []string{"guild-aceleradev"},
 	})
-	_, _, err := svc.HandleCallback(context.Background(), "code", "tampered-state", "tampered-state")
+	_, _, err := svc.HandleCallback(context.Background(), "code", "tampered-state", "tampered-state", "test-verifier")
 	if !errors.Is(err, domain.ErrUnauthorized) {
 		t.Fatalf("expected ErrUnauthorized, got %v", err)
 	}
@@ -254,7 +258,7 @@ func TestHandleCallbackDiscordFailure(t *testing.T) {
 		err: errors.New("discord down"),
 	})
 	state := validState(t, svc)
-	_, _, err := svc.HandleCallback(context.Background(), "code", state, state)
+	_, _, err := svc.HandleCallback(context.Background(), "code", state, state, "test-verifier")
 	if !errors.Is(err, domain.ErrDiscordAuth) {
 		t.Fatalf("expected ErrDiscordAuth, got %v", err)
 	}
@@ -269,7 +273,7 @@ func TestHandleCallbackAdminListCreatesAdmin(t *testing.T) {
 	svc := newTestAuth(users, discord)
 	svc.AdminDiscordIDs = []string{"555", "666"}
 	state := validState(t, svc)
-	user, _, err := svc.HandleCallback(context.Background(), "code", state, state)
+	user, _, err := svc.HandleCallback(context.Background(), "code", state, state, "test-verifier")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -291,7 +295,7 @@ func TestHandleCallbackAdminListPromotesExistingMember(t *testing.T) {
 	svc := newTestAuth(users, discord)
 	svc.AdminDiscordIDs = []string{"777"}
 	state := validState(t, svc)
-	user, _, err := svc.HandleCallback(context.Background(), "code", state, state)
+	user, _, err := svc.HandleCallback(context.Background(), "code", state, state, "test-verifier")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -313,7 +317,7 @@ func TestHandleCallbackAdminListDoesNotDemote(t *testing.T) {
 	svc := newTestAuth(users, discord)
 	svc.AdminDiscordIDs = []string{"999"} // 888 was removed from the list
 	state := validState(t, svc)
-	user, _, err := svc.HandleCallback(context.Background(), "code", state, state)
+	user, _, err := svc.HandleCallback(context.Background(), "code", state, state, "test-verifier")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -343,7 +347,7 @@ func TestHandleCallbackStateCookieMismatchRejected(t *testing.T) {
 		guilds: []string{"guild-aceleradev"},
 	})
 	// A well-formed state, but the browser never stored it.
-	_, _, err := svc.HandleCallback(context.Background(), "code", validState(t, svc), "state-from-another-browser")
+	_, _, err := svc.HandleCallback(context.Background(), "code", validState(t, svc), "state-from-another-browser", "test-verifier")
 	if !errors.Is(err, domain.ErrUnauthorized) {
 		t.Fatalf("expected ErrUnauthorized, got %v", err)
 	}
@@ -354,7 +358,7 @@ func TestHandleCallbackMissingStateCookieRejected(t *testing.T) {
 		user:   &domain.DiscordUser{ID: "444", Username: "x"},
 		guilds: []string{"guild-aceleradev"},
 	})
-	_, _, err := svc.HandleCallback(context.Background(), "code", validState(t, svc), "")
+	_, _, err := svc.HandleCallback(context.Background(), "code", validState(t, svc), "", "test-verifier")
 	if !errors.Is(err, domain.ErrUnauthorized) {
 		t.Fatalf("expected ErrUnauthorized, got %v", err)
 	}
@@ -362,7 +366,7 @@ func TestHandleCallbackMissingStateCookieRejected(t *testing.T) {
 
 func TestLoginURLReturnsState(t *testing.T) {
 	svc := newTestAuth(&fakeUsers{byDiscord: map[string]*domain.User{}}, &fakeDiscord{})
-	url, state, err := svc.LoginURL()
+	url, state, verifier, err := svc.LoginURL()
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -371,5 +375,32 @@ func TestLoginURLReturnsState(t *testing.T) {
 	}
 	if err := svc.validateState(state); err != nil {
 		t.Fatalf("returned state does not validate: %v", err)
+	}
+	if len(verifier) != 43 {
+		t.Fatalf("verifier length = %d, want 43", len(verifier))
+	}
+	if !strings.Contains(url, "code_challenge="+codeChallenge(verifier)) {
+		t.Fatalf("url %q does not carry the verifier challenge", url)
+	}
+}
+
+// RFC 7636 appendix B test vector.
+func TestCodeChallengeRFC7636Vector(t *testing.T) {
+	verifier := "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+	want := "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+	if got := codeChallenge(verifier); got != want {
+		t.Fatalf("codeChallenge = %q, want %q", got, want)
+	}
+}
+
+func TestHandleCallbackMissingVerifierRejected(t *testing.T) {
+	svc := newTestAuth(&fakeUsers{byDiscord: map[string]*domain.User{}}, &fakeDiscord{
+		user:   &domain.DiscordUser{ID: "444", Username: "x"},
+		guilds: []string{"guild-aceleradev"},
+	})
+	state := validState(t, svc)
+	_, _, err := svc.HandleCallback(context.Background(), "code", state, state, "")
+	if !errors.Is(err, domain.ErrUnauthorized) {
+		t.Fatalf("expected ErrUnauthorized, got %v", err)
 	}
 }

@@ -18,7 +18,7 @@ func newTestDiscordServer(t *testing.T) (*DiscordAPI, *httptest.Server) {
 		if err := r.ParseForm(); err != nil {
 			t.Fatal(err)
 		}
-		if r.Form.Get("grant_type") != "authorization_code" || r.Form.Get("code") != "auth-code" {
+		if r.Form.Get("grant_type") != "authorization_code" || r.Form.Get("code") != "auth-code" || r.Form.Get("code_verifier") != "test-verifier" {
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = w.Write([]byte(`{"error": "invalid_grant"}`))
 			return
@@ -51,14 +51,14 @@ func newTestDiscordServer(t *testing.T) (*DiscordAPI, *httptest.Server) {
 func TestDiscordAPIExchangeCode(t *testing.T) {
 	api, srv := newTestDiscordServer(t)
 	defer srv.Close()
-	token, err := api.ExchangeCode(context.Background(), "auth-code")
+	token, err := api.ExchangeCode(context.Background(), "auth-code", "test-verifier")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if token != "tok-123" {
 		t.Fatalf("expected tok-123, got %q", token)
 	}
-	if _, err := api.ExchangeCode(context.Background(), "bad-code"); err == nil {
+	if _, err := api.ExchangeCode(context.Background(), "bad-code", "test-verifier"); err == nil {
 		t.Fatal("expected error for bad code")
 	}
 }
@@ -92,7 +92,7 @@ func TestDiscordAPIGetGuilds(t *testing.T) {
 
 func TestDiscordAPIAuthorizeURL(t *testing.T) {
 	api := NewDiscordAPI("client-id", "client-secret", "http://localhost:8080/auth/discord/callback")
-	u := api.AuthorizeURL("state-123")
+	u := api.AuthorizeURL("state-123", "challenge-123")
 	if !strings.HasPrefix(u, "https://discord.com/oauth2/authorize?") {
 		t.Fatalf("unexpected authorize url: %q", u)
 	}
@@ -101,6 +101,8 @@ func TestDiscordAPIAuthorizeURL(t *testing.T) {
 		"response_type=code",
 		"scope=identify+guilds",
 		"state=state-123",
+		"code_challenge=challenge-123",
+		"code_challenge_method=S256",
 	} {
 		if !strings.Contains(u, want) {
 			t.Fatalf("authorize url %q missing %q", u, want)
