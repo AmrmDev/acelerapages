@@ -70,7 +70,7 @@ func TestCreatePostDailyLimit(t *testing.T) {
 	in := CreatePostInput{BookID: "b1", Type: domain.PostTypeReview, Text: "muito bom", Rating: &rating}
 
 	for i := 0; i < MaxPostsPerDay; i++ {
-		p, err := svc.CreatePost(ctx, "u1", in)
+		_, err := svc.CreatePost(ctx, "u1", in)
 		if err != nil {
 			t.Fatalf("post %d within the limit should succeed, got %v", i+1, err)
 		}
