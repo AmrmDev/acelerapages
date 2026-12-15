@@ -60,9 +60,10 @@ func (r *PostgresSuggestions) FindByID(ctx context.Context, id string) (*domain.
 }
 
 func (r *PostgresSuggestions) CountByUserWeek(ctx context.Context, userID string, week domain.Week) (int, error) {
-	return r.DB.NewSelect().Model((*suggestionRow)(nil)).
+	n, err := r.DB.NewSelect().Model((*suggestionRow)(nil)).
 		Where("suggested_by = ? AND week = ?", userID, string(week)).
 		Count(ctx)
+	return int(n), err
 }
 
 func (r *PostgresSuggestions) ListByWeek(ctx context.Context, week domain.Week) ([]*domain.Suggestion, error) {

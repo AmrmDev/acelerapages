@@ -63,9 +63,10 @@ func (r *PostgresPosts) list(ctx context.Context, userID string, postType domain
 }
 
 func (r *PostgresPosts) CountByUserBetween(ctx context.Context, userID string, from, to time.Time) (int, error) {
-	return r.DB.NewSelect().Model((*postRow)(nil)).
+	n, err := r.DB.NewSelect().Model((*postRow)(nil)).
 		Where("user_id = ? AND created_at >= ? AND created_at < ?", userID, from, to).
 		Count(ctx)
+	return int(n), err
 }
 
 func (r *PostgresPosts) CountBooksRead(ctx context.Context, userID string) (int, error) {
