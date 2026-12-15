@@ -151,6 +151,20 @@ func TestPostgresBooks(t *testing.T) {
 	if err := books.Create(ctx, dup); !errors.Is(err, domain.ErrBookExists) {
 		t.Fatalf("Create duplicado = %v, queria ErrBookExists", err)
 	}
+
+	// Título e autor não diferenciam caixa.
+	duna := &domain.Book{Title: "Duna", Author: "Frank Herbert", CreatedAt: time.Now().UTC()}
+	if err := books.Create(ctx, duna); err != nil {
+		t.Fatalf("Create Duna: %v", err)
+	}
+	got, err := books.FindByTitleAuthor(ctx, "duna", "frank herbert")
+	if err != nil || got.ID != duna.ID {
+		t.Fatalf("FindByTitleAuthor em minúsculas = %v, %v, queria o livro %s", got, err, duna.ID)
+	}
+	lower := &domain.Book{Title: "duna", Author: "frank herbert", CreatedAt: time.Now().UTC()}
+	if err := books.Create(ctx, lower); !errors.Is(err, domain.ErrBookExists) {
+		t.Fatalf("Create duna = %v, queria ErrBookExists", err)
+	}
 }
 
 func TestPostgresPostsFeed(t *testing.T) {

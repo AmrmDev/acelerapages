@@ -20,7 +20,7 @@ func (r *PostgresBooks) FindByID(ctx context.Context, id string) (*domain.Book, 
 }
 
 func (r *PostgresBooks) FindByTitleAuthor(ctx context.Context, title, author string) (*domain.Book, error) {
-	return r.find(ctx, "title = ? AND author = ?", title, author)
+	return r.find(ctx, "lower(title) = lower(?) AND lower(author) = lower(?)", title, author)
 }
 
 func (r *PostgresBooks) Create(ctx context.Context, b *domain.Book) error {
