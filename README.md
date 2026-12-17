@@ -179,7 +179,7 @@ PostgreSQL. Arquitetura limpa: `internal/domain` (regras puras), `internal/appli
 
 | Tabela | Campos principais | Constraints |
 | ------ | ----------------- | ----------- |
-| `books` | `id`, `title`, `author`, `cover_url`, `synopsis`, `pdf_url`, `source` | `UNIQUE (title, author)` |
+| `books` | `id`, `title`, `author`, `cover_url`, `synopsis`, `pdf_url`, `source` | `UNIQUE (lower(title), lower(author))` |
 | `users` | `id`, `name`, `discord_id`, `discord_username`, `avatar_hash`, `bio`, `photo_url`, `currently_reading_book_id`, `role` | `discord_id UNIQUE`; `role IN ('member','admin')` |
 | `suggestions` | `id`, `book_id`, `suggested_by`, `week`, `reason` | `UNIQUE (book_id, week)` |
 | `votes` | `id`, `user_id`, `suggestion_id`, `week` | `UNIQUE (user_id, week)` |
